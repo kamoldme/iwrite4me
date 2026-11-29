@@ -1633,6 +1633,8 @@ const App = {
         const commentBtn = document.getElementById('editor-comment-history-btn');
         const commentRow = document.getElementById('tools-comment-history-row');
         if (commentBtn && commentRow) commentRow.style.display = commentBtn.style.display === 'none' ? 'none' : 'flex';
+        const replayRow = document.getElementById('tools-replay-tour-row');
+        replayRow.style.display = SessionTour.canReplay() ? 'flex' : 'none';
         this._syncToolsToggles();
       };
       toolsBtn.addEventListener('click', (e) => {
@@ -1665,6 +1667,12 @@ const App = {
       forward('tools-audio-row', 'editor-audio-btn');
       forward('tools-fullscreen-row', 'editor-fullscreen-btn');
       forward('tools-comment-history-row', 'editor-comment-history-btn');
+      document.getElementById('tools-replay-tour-row').addEventListener('click', event => {
+        event.stopPropagation();
+        if (!SessionTour.canReplay()) return;
+        toolsMenu.style.display = 'none';
+        SessionTour.show();
+      });
 
       // Theme/Focus/Formatting rows carry an on/off toggle switch — synced
       // whenever the menu opens (syncToolsMenu) and whenever their state
@@ -1742,7 +1750,7 @@ const App = {
       if (Editor.active) setChromeHidden(false);
     });
     setInterval(() => {
-      if (!Editor.active) return;
+      if (!Editor.active || document.body.classList.contains('aristotle-tour-open')) return;
       const menuOpen = document.getElementById('editor-tools-menu').style.display !== 'none';
       const addTimeOpen = document.getElementById('add-time-confirm').style.display !== 'none';
       const focusOpen = document.getElementById('editor-focus-dropdown').style.display !== 'none';
@@ -3926,7 +3934,8 @@ const App = {
     this._confirmDocName('Untitled');
   },
 
-  _confirmDocName(name) {
+  async _confirmDocName(name) {
+    if (this._startingSession) return;
     const titleInput = document.getElementById('editor-title');
     titleInput.value = (!name || name === 'Untitled') ? '' : name;
     titleInput.placeholder = 'Write a title...';
@@ -3940,13 +3949,23 @@ const App = {
     let tabGracePeriod = 10;
     const graceInput = document.getElementById('tab-grace-input');
     if (graceInput) tabGracePeriod = Math.max(5, Math.min(300, parseInt(graceInput.value) || 10));
-    Editor.start(this.sessionDuration, this.sessionMode, {
+    const duration = this.sessionDuration;
+    const mode = this.sessionMode;
+    const user = this.user;
+    const options = {
       topic: this._pendingTopic || '',
       targetWords: this._pendingTargetWords || 0,
       dangerThreshold,
       tabGracePeriod,
-      dangerVariant: this.sessionMode === 'dangerous' ? (this.sessionDangerVariant || 'classic') : null
-    });
+      dangerVariant: mode === 'dangerous' ? (this.sessionDangerVariant || 'classic') : null
+    };
+    this._startingSession = true;
+    try {
+      if (mode === 'normal') await SessionTour.maybeShow(user, duration);
+      if (this.user?.id === user?.id) await Editor.start(duration, mode, options);
+    } finally {
+      this._startingSession = false;
+    }
   },
 
   showSessionFailed(reason) {
