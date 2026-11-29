@@ -96,6 +96,14 @@ const API = {
     return this.request('/documents/session-quota');
   },
 
+  async getAristotleTourEligibility(signal) {
+    return this.request('/documents/aristotle-tour', { signal });
+  },
+
+  async markAristotleTourSeen() {
+    return this.request('/documents/aristotle-tour/seen', { method: 'POST' });
+  },
+
   async recordBlockedSessionAttempt() {
     return this.request('/documents/session-quota/blocked-attempt', { method: 'POST' });
   },

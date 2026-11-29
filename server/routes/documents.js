@@ -5,7 +5,7 @@ function validTabFonts(value) {
   return Array.isArray(value) && value.length <= 1000 && value.every(font => typeof font === 'string' && SESSION_FONTS.has(font));
 }
 const { v4: uuid } = require('uuid');
-const { findOne, findMany, insertOne, updateOne, deleteOne } = require('../utils/storage');
+const { findOne, findMany, insertOne, updateOne, deleteOne, pool } = require('../utils/storage');
 const { authenticate } = require('../middleware/auth');
 const { logAction } = require('../utils/logger');
 const { getSessionQuota, createSessionDocument, recordBlockedSessionAttempt } = require('../services/sessionQuota');
@@ -153,6 +153,38 @@ router.get('/session-quota', async (req, res) => {
   } catch (error) {
     console.error('Session quota error:', error);
     res.status(500).json({ error: 'Could not load session allowance' });
+  }
+});
+
+router.get('/aristotle-tour', async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT NOT (users.data ? 'aristotleTourSeenAt') AND NOT EXISTS (
+         SELECT 1 FROM documents
+         WHERE data->>'userId' = users.id::text AND data->>'mode' = 'normal'
+           AND data->>'guestTrial' IS DISTINCT FROM 'true'
+       ) AS eligible
+       FROM users WHERE id = $1::uuid`,
+      [req.user.id]
+    );
+    res.json({ eligible: rows[0]?.eligible === true });
+  } catch (error) {
+    console.error('Aristotle tour eligibility error:', error);
+    res.status(500).json({ error: 'Could not check tour eligibility' });
+  }
+});
+
+router.post('/aristotle-tour/seen', async (req, res) => {
+  try {
+    await pool.query(
+      `UPDATE users SET data = jsonb_set(data, '{aristotleTourSeenAt}', to_jsonb(NOW()::text))
+       WHERE id = $1 AND NOT (data ? 'aristotleTourSeenAt')`,
+      [req.user.id]
+    );
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Aristotle tour progress error:', error);
+    res.status(500).json({ error: 'Could not save tour progress' });
   }
 });
 
