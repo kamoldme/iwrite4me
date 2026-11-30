@@ -32,30 +32,24 @@
     const view = $('view-documents'); view.classList.add('workspace-v2', 'workspace-library');
     const header = view.querySelector('.docs-header');
     const rail = make('aside', 'workspace-library-rail'); rail.setAttribute('aria-label', 'Browse sessions');
+    const libraryIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v16M8 4v16M13 4v16M17 4l4 16M3 8h10M3 16h10"/></svg>';
+    const collectionIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>';
     const folderAdd = $('create-folder-btn');
     const folderList = $('folder-list');
     folderList.setAttribute('aria-label', 'Your folders');
     folderList.setAttribute('role', 'group');
     folderAdd.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
     folderAdd.setAttribute('aria-label', 'Create folder (Pro)');
-    rail.append($('docs-filter-pills'), box('workspace-folder-heading', [make('h2', 'workspace-folder-label', 'Folders'), folderAdd]), folderList);
+    rail.append(make('h2', '', 'Your library'), $('docs-filter-pills'), box('workspace-folder-heading', [box('workspace-folder-label', [], 'span'), folderAdd]), folderList, make('p', 'workspace-folder-hint', 'Create folders with Pro to organise your writing.'));
+    rail.querySelector('.workspace-folder-label').innerHTML = collectionIcon + '<span>Folders</span>';
+    rail.querySelector('h2').innerHTML = libraryIcon + '<span>Your library</span>';
     const tools = box('workspace-library-tools', [view.querySelector('.session-search-wrap')]);
-    const toggle = make('div', 'workspace-view-toggle'); toggle.setAttribute('role', 'group'); toggle.setAttribute('aria-label', 'Session layout');
-    const displayButtons = ['grid', 'list'].map(type => {
-      const b = make('button', '', type === 'grid' ? 'Cards' : 'List'); b.type = 'button';
-      b.dataset.libraryLayout = type; b.addEventListener('click', () => setLayout(type)); toggle.append(b); return b;
-    });
-    function setLayout(type) {
-      view.dataset.libraryLayout = type; localStorage.setItem('iwrite_library_layout', type);
-      displayButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.libraryLayout === type)));
-    }
-    setLayout(localStorage.getItem('iwrite_library_layout') === 'list' ? 'list' : 'grid');
+    view.dataset.libraryLayout = 'grid';
     const history = $('history-btn'); history.querySelector('svg').innerHTML = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'; history.append(make('span', '', 'History')); history.setAttribute('aria-label', 'Session history');
-    tools.append(box('workspace-library-tools-actions', [toggle, history]));
+    tools.append(history);
     const content = box('workspace-library-main', [tools, $('folder-back-btn'), $('folder-breadcrumb'), $('all-docs'), $('shared-docs-section')]);
     view.append(box('workspace-library-layout', [rail, content]));
     header.querySelector('h1').textContent = 'Your sessions';
-
   }
   function community() {
     const view = $('view-stories'); view.classList.add('workspace-v2');

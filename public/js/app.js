@@ -2572,7 +2572,8 @@ const App = {
       folderBtn.title = isPro ? 'Create Folder' : 'Folders — Pro Feature';
       folderBtn.style.opacity = '';
       folderBtn.setAttribute('aria-label', isPro ? 'Create folder' : 'Create folder (Pro)');
-
+      const folderHint = document.querySelector('.workspace-folder-hint');
+      if (folderHint) folderHint.textContent = isPro ? 'Use + to create a folder.' : 'Create folders with Pro to organise your writing.';
     }
 
     // Only show non-failed, non-admin-deactivated docs in main list
@@ -2637,6 +2638,7 @@ const App = {
         const depth = Math.min(3, Math.max(0, this.getFolderPath(f.id).length - 1));
         return `<div class="folder-card${this.currentFolder === f.id ? ' active' : ''}" data-folder-id="${f.id}" style="--folder-depth:${depth}">
           <button type="button" class="workspace-folder-open" data-open-folder="${f.id}" aria-pressed="${this.currentFolder === f.id}">
+          <span class="folder-card-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></span>
           <span class="folder-card-name">${this.escapeHtml(f.name)}</span>
           <span class="folder-card-count">${count}</span>
           </button>
@@ -2839,10 +2841,14 @@ const App = {
         const title = this.escapeHtml(doc.title || 'Untitled');
         const words = Number(doc.wordCount) || 0;
         return `<article class="doc-card manuscript${isFailed ? ' doc-failed' : ''}" data-id="${doc.id}" draggable="${!isFailed}">
-          <h4>${doc.pinned ? this._pinIconSvg('doc-pin-inline') : ''}${isFailed ? title : `<button type="button" class="manuscript-open">${title}</button>`}</h4>
-          <button type="button" class="doc-card-menu-btn" data-doc-id="${doc.id}" aria-label="Options for ${title.replace(/"/g, '&quot;')}">⋯</button>
-          ${excerpt ? `<p class="manuscript-excerpt">${this.escapeHtml(excerpt.slice(0, 240))}${excerpt.length > 240 ? '…' : ''}</p>` : ''}
-          <div class="doc-card-meta"><span>${this.formatDate(doc.updatedAt)}</span>${isFailed ? '<span>Session lost</span>' : ''}<span>${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}</span></div>
+          <div class="manuscript-sheet">
+            ${excerpt ? `<p class="manuscript-excerpt">${this.escapeHtml(excerpt.slice(0, 800))}${excerpt.length > 800 ? '…' : ''}</p>` : ''}
+          </div>
+          <div class="manuscript-caption">
+            <h4>${doc.pinned ? this._pinIconSvg('doc-pin-inline') : ''}${isFailed ? title : `<button type="button" class="manuscript-open">${title}</button>`}</h4>
+            <button type="button" class="doc-card-menu-btn" data-doc-id="${doc.id}" aria-label="Options for ${title.replace(/"/g, '&quot;')}">⋯</button>
+            <div class="doc-card-meta"><span>${this.formatDate(doc.updatedAt || doc.createdAt)}</span>${isFailed ? '<span>Session lost</span>' : ''}<span>${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}</span></div>
+          </div>
         </article>`;
       }
       const leadingIcon = this._sessionFolderGlyph(modeGlyphClass);

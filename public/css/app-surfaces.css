@@ -79,26 +79,57 @@ body.glow-dashboard.app-chrome-visible :is(.folder-context-menu,.doc-export-subm
 
 /* Session manuscripts. Folders have their own navigation and drag targets. */
 body.glow-dashboard .app-container #view-documents[data-library-layout] #all-docs .doc-card.manuscript {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 32px;
-  grid-template-rows: auto 1fr auto;
-  align-content: start;
-  align-items: start;
-  gap: 8px 12px;
-  min-height: 182px;
-  padding: 20px;
+  --paper-inset: clamp(16px, 1.6vw, 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--ui-edge);
-  border-radius: 8px !important;
+  border-radius: 10px !important;
   background: var(--ui-surface);
   color: var(--ui-ink);
-  box-shadow: none;
+  box-shadow: 0 2px 6px rgb(24 40 31 / .04);
   cursor: pointer;
+}
+#all-docs .manuscript-sheet {
+  box-sizing: border-box;
+  padding: 18px var(--paper-inset);
+  height: 162px;
+  overflow: hidden;
+  background: var(--ui-surface);
+}
+#all-docs .manuscript-excerpt {
+  margin: 0;
+  max-height: 126px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--ui-ink);
+  font: 400 17px/26px Georgia, serif;
+  /* A fixed-distance fade keeps short excerpts fully legible. */
+  mask-image: linear-gradient(to bottom, black 103px, transparent 126px);
+}
+#all-docs .manuscript-caption {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  column-gap: 10px;
+  padding: 13px var(--paper-inset) 15px;
+  border-top: 1px solid var(--ui-edge);
+  background: color-mix(in srgb, var(--ui-selected) 44%, var(--ui-surface));
 }
 body.glow-dashboard #view-documents #all-docs .manuscript h4 {
   grid-area: 1 / 1;
+  align-self: center;
+  margin: 0;
+  overflow: visible;
   white-space: normal;
-  font: 400 23px/1.2 Georgia, serif;
-  letter-spacing: -.025em;
+  font: 600 17px/1.35 'Instrument Sans', sans-serif;
+  letter-spacing: -.015em;
 }
 #all-docs .manuscript-open {
   padding: 0;
@@ -113,28 +144,16 @@ body.glow-dashboard #view-documents #all-docs .manuscript h4 {
 }
 body.glow-dashboard #view-documents #all-docs .manuscript .doc-card-menu-btn {
   grid-area: 1 / 2;
-  align-self: start;
   justify-self: end;
   color: var(--ui-muted);
   font: 600 19px/1 'Instrument Sans', sans-serif;
 }
-.manuscript-excerpt {
-  grid-area: 2 / 1 / 3 / -1;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  margin: 0;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  color: var(--ui-muted);
-  font: 400 16px/1.5 Georgia, serif;
-}
 body.glow-dashboard #view-documents #all-docs .manuscript .doc-card-meta {
-  grid-area: 3 / 1 / 4 / -1;
+  grid-area: 2 / 1 / 3 / -1;
   align-self: end;
-  width: 100%;
-  padding-top: 10px;
-  border-top: 1px solid var(--ui-edge-soft);
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-top: 4px;
   color: var(--ui-muted);
   font: 400 12px/1.5 'Instrument Sans', sans-serif;
 }
@@ -143,29 +162,6 @@ body.glow-dashboard #view-documents[data-library-layout=grid] #all-docs {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
 }
 body.glow-dashboard #view-documents #all-docs .empty-state { grid-column: 1 / -1; }
-body.glow-dashboard .app-container #view-documents[data-library-layout=list] #all-docs .manuscript {
-  min-height: 72px;
-  grid-template-rows: auto auto;
-  gap: 4px 12px;
-  padding-block: 12px;
-}
-body.glow-dashboard #view-documents[data-library-layout=list] #all-docs .manuscript .doc-card-meta {
-  grid-area: 2 / 1;
-  justify-content: start;
-  padding: 0;
-  border: 0;
-}
-#view-documents[data-library-layout=list] .manuscript .doc-card-meta span:last-child { margin: 0; }
-#view-documents[data-library-layout=list] .manuscript-excerpt { display: none; }
-body.glow-dashboard #view-documents .workspace-library-rail .folder-card.active {
-  border-color: transparent;
-  background: var(--ui-selected);
-  box-shadow: inset 2px 0 var(--ui-accent);
-}
-body.glow-dashboard #view-documents .workspace-library-rail .workspace-folder-open {
-  padding-inline-start: calc(12px + var(--folder-depth, 0) * 8px);
-}
-body.glow-dashboard #view-documents .workspace-folder-heading > h2 { margin: 0; }
 body.glow-dashboard #view-documents :is(.manuscript-open,.doc-card-menu-btn,.workspace-folder-open,.folder-card-menu):focus-visible {
   outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
