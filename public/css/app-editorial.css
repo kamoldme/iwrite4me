@@ -429,7 +429,7 @@ body.glow-dashboard .workspace-profile .achievement-card p{display:block;-webkit
 body.glow-dashboard #view-documents .workspace-folder-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;}
 body.glow-dashboard #view-documents .workspace-folder-label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ui-ink);}
 body.glow-dashboard #view-documents .workspace-folder-label svg{width:18px;height:18px;}
-body.glow-dashboard #view-documents #create-folder-btn{position:relative;margin:0;width:36px;height:36px;min-height:36px;padding:8px;flex:none;border-radius:8px;overflow:visible;}
+body.glow-dashboard #view-documents #create-folder-btn{position:relative;display:grid;place-items:center;margin:0;width:36px;height:36px;min-height:36px;padding:0;flex:none;border-radius:50%;overflow:visible;}
 body.glow-dashboard #view-documents #create-folder-btn>svg{width:18px;height:18px;}
 body.glow-dashboard #view-documents .workspace-library-rail #folder-list{display:flex;flex-direction:column;gap:4px;margin:0;}
 body.glow-dashboard #view-documents .workspace-library-rail .folder-card{position:relative;display:flex;gap:0;align-items:center;min-width:0;min-height:40px;padding:0;border:1px solid transparent;border-radius:8px;background:none;box-shadow:none;transform:none;}
