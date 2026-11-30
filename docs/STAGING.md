@@ -3,6 +3,9 @@
 URL: https://iwrite-staging.169.58.74.77.sslip.io/app
 Branch: staging/new-features
 
+## Updating the baseline
+Before each shared staging release, merge current `main` into `staging/new-features` and compare the running production source against that revision. Reconcile any live-only changes before deploying. The staging workflow checks ancestry on pushes to this branch. Deploy the integrated revision with the existing staging-only configuration and verify the new feature together with existing staging experiments.
+
 ## Baseline and isolation
 On 2026-10-29, staging was reset to a source snapshot of the **running production container**, not an older Git branch. Commit `4643c666` records that source baseline. The captured root filesystem image is `iwrite4me:staging-production-baseline-20261029`. Its imported configuration does not inherit production secrets or Traefik labels.
 

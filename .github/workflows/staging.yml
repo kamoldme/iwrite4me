@@ -16,6 +16,17 @@ jobs:
     steps:
       - name: Check out repo
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require the production baseline on the shared staging branch
+        if: github.ref == 'refs/heads/staging/new-features'
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor FETCH_HEAD HEAD || {
+            echo "Merge the current main branch into staging/new-features before deploying."
+            exit 1
+          }
 
       - name: Set up Node
         uses: actions/setup-node@v4
