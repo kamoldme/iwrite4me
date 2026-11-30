@@ -71,3 +71,9 @@ test('document mode is restricted to known modes', () => {
   assert.equal(sanitizeMode('<img src=x onerror=alert(1)>'), 'normal');
   assert.equal(sanitizeMode(undefined), 'normal');
 });
+
+test('the editor’s paragraph spacing survives a save and reload', () => {
+  const html = '<p style="line-height: 1.5; margin-top: 0pt; margin-bottom: 8pt">Draft</p>';
+  assert.equal(clean(html), html);
+  assert.equal(clean('<p style="margin-top: -20px; line-height: 0">Draft</p>'), '<p>Draft</p>');
+});

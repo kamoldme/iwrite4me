@@ -57,6 +57,15 @@ function safeStyle(raw) {
     if (idx < 1) continue;
     const prop = decl.slice(0, idx).trim().toLowerCase();
     const value = decl.slice(idx + 1).trim();
+    // Preserve the spacing choices available in the writing toolbar.
+    if (prop === 'line-height' && ['1', '1.15', '1.5', '2'].includes(value)) {
+      out.push(`${prop}: ${value}`);
+      continue;
+    }
+    if (['margin-top', 'margin-bottom'].includes(prop) && ['0', '0pt', '0px', '8pt'].includes(value)) {
+      out.push(`${prop}: ${value}`);
+      continue;
+    }
     if (STYLE_PROPS.has(prop) && value && SAFE_STYLE_VALUE.test(value)) out.push(`${prop}: ${value}`);
   }
   return out.join('; ');
