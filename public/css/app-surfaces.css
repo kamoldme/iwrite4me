@@ -99,6 +99,27 @@ body.glow-dashboard #view-documents .workspace-library-tools :is(#session-search
   }
 }
 
+#view-documents #all-docs .first-draft-invitation {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px clamp(20px, 4vw, 52px);
+  border: 1px solid var(--ui-edge);
+  border-radius: 10px;
+  background-color: var(--ui-field);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 25px, color-mix(in srgb, var(--ui-accent) 7%, transparent) 25px 26px);
+}
+#all-docs .first-draft-invitation h2 {
+  margin: 0;
+  color: var(--ui-ink);
+  font: 400 clamp(25px, 3vw, 36px)/1.15 Georgia, serif;
+  letter-spacing: -.025em;
+}
+#all-docs .first-draft-invitation p { margin: 10px 0 18px; color: var(--ui-muted); }
+#all-docs .first-draft-invitation img { width: clamp(82px, 16vw, 166px); max-width: 32%; height: auto; flex: none; }
+
 /* Session manuscripts. Folders have their own navigation and drag targets. */
 body.glow-dashboard .app-container #view-documents[data-library-layout] #all-docs .doc-card.manuscript {
   --paper-inset: clamp(16px, 1.6vw, 24px);

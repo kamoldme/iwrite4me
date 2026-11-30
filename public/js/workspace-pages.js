@@ -171,7 +171,6 @@
   }
   // The same nodes, inputs and data containers must survive every layout move.
   window.workspaceLayoutIntegrity = [...originals].every(([id, node]) => $(id) === node);
-  const arrowTargets = '.sidebar-compose-detail,.sidebar-plan-arrow,.sidebar-streak-arrow,.glow-doc-arrow,#glow-all-docs>span';
-  const iconize = () => document.querySelectorAll(arrowTargets).forEach(el => el.classList.add('workspace-up-right'));
-  iconize(); new MutationObserver(iconize).observe($('glow-recent-docs'), { childList: true });
+  document.querySelectorAll('.sidebar-compose-detail,.sidebar-plan-arrow,.sidebar-streak-arrow')
+    .forEach(el => el.classList.add('workspace-up-right'));
 })();
