@@ -2572,8 +2572,7 @@ const App = {
       folderBtn.title = isPro ? 'Create Folder' : 'Folders — Pro Feature';
       folderBtn.style.opacity = '';
       folderBtn.setAttribute('aria-label', isPro ? 'Create folder' : 'Create folder (Pro)');
-      const folderHint = document.querySelector('.workspace-folder-hint');
-      if (folderHint) folderHint.textContent = isPro ? 'Use + to create a folder.' : 'Create folders with Pro to organise your writing.';
+
     }
 
     // Only show non-failed, non-admin-deactivated docs in main list
@@ -2638,11 +2637,10 @@ const App = {
         const depth = Math.min(3, Math.max(0, this.getFolderPath(f.id).length - 1));
         return `<div class="folder-card${this.currentFolder === f.id ? ' active' : ''}" data-folder-id="${f.id}" style="--folder-depth:${depth}">
           <button type="button" class="workspace-folder-open" data-open-folder="${f.id}" aria-pressed="${this.currentFolder === f.id}">
-          <span class="folder-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></span>
           <span class="folder-card-name">${this.escapeHtml(f.name)}</span>
           <span class="folder-card-count">${count}</span>
           </button>
-          <button class="folder-card-menu" data-folder-menu="${f.id}" title="Folder options" aria-label="Options for ${this.escapeHtml(f.name)}">⋯</button>
+          <button class="folder-card-menu" data-folder-menu="${f.id}" title="Folder options" aria-label="Options for ${this.escapeHtml(f.name).replace(/"/g, '&quot;')}">⋯</button>
         </div>`;
       }).join('');
 
@@ -2659,6 +2657,25 @@ const App = {
           this._docsPage = 1;
           this._renderDocumentsView();
         }
+      };
+      folderContainer.ondragover = (e) => {
+        const folder = e.target.closest('.folder-card[data-folder-id]');
+        if (!folder || !this._dragDocumentId) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        folderContainer.querySelectorAll('.folder-card.is-drop-target').forEach(el => { if (el !== folder) el.classList.remove('is-drop-target'); });
+        folder.classList.add('is-drop-target');
+      };
+      folderContainer.ondragleave = (e) => {
+        const folder = e.target.closest('.folder-card[data-folder-id]');
+        if (folder && !folder.contains(e.relatedTarget)) folder.classList.remove('is-drop-target');
+      };
+      folderContainer.ondrop = (e) => {
+        const folder = e.target.closest('.folder-card[data-folder-id]');
+        if (!folder || !this._dragDocumentId) return;
+        e.preventDefault();
+        folder.classList.remove('is-drop-target');
+        this._moveDraggedDocument(this._dragDocumentId, folder.dataset.folderId);
       };
     } else {
       folderContainer.innerHTML = activeFilter === 'folders'
@@ -2776,6 +2793,16 @@ const App = {
   renderDocumentList(containerId, docs) {
     const container = document.getElementById(containerId);
     if (docs.length === 0) {
+      if (containerId === 'all-docs' && this._searchQuery) {
+        container.innerHTML = '<div class="empty-state"><h3>No matching sessions</h3><button class="btn btn-ghost btn-small" type="button">Clear search</button></div>';
+        container.querySelector('button').onclick = () => {
+          const search = document.getElementById('session-search');
+          search.value = '';
+          search.dispatchEvent(new Event('input'));
+          search.focus();
+        };
+        return;
+      }
       // Inside a folder, say "No documents in this folder"
       const emptyMsg = this.currentFolder
         ? { title: 'No documents in this folder', sub: 'Move documents here or start a new session.' }
@@ -2805,9 +2832,22 @@ const App = {
       const isFailed = doc.deletedBySystem;
       const modeMeta = this._getSessionModeMeta(doc.mode);
       const modeGlyphClass = modeMeta.glyphClass;
+      if (isPaginated) {
+        const preview = document.createElement('template');
+        if (!isFailed) preview.innerHTML = (doc.content || '').replace(/<!--iwrite-tab:[^>]*?-->|<br\s*\/?\s*>|<\/(?:p|div|li|h[1-6]|blockquote)>/gi, ' ');
+        const excerpt = (preview.content.textContent || '').replace(/\s+/g, ' ').trim();
+        const title = this.escapeHtml(doc.title || 'Untitled');
+        const words = Number(doc.wordCount) || 0;
+        return `<article class="doc-card manuscript${isFailed ? ' doc-failed' : ''}" data-id="${doc.id}" draggable="${!isFailed}">
+          <h4>${doc.pinned ? this._pinIconSvg('doc-pin-inline') : ''}${isFailed ? title : `<button type="button" class="manuscript-open">${title}</button>`}</h4>
+          <button type="button" class="doc-card-menu-btn" data-doc-id="${doc.id}" aria-label="Options for ${title.replace(/"/g, '&quot;')}">⋯</button>
+          ${excerpt ? `<p class="manuscript-excerpt">${this.escapeHtml(excerpt.slice(0, 240))}${excerpt.length > 240 ? '…' : ''}</p>` : ''}
+          <div class="doc-card-meta"><span>${this.formatDate(doc.updatedAt)}</span>${isFailed ? '<span>Session lost</span>' : ''}<span>${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}</span></div>
+        </article>`;
+      }
       const leadingIcon = this._sessionFolderGlyph(modeGlyphClass);
       return `
-      <div class="doc-card ${isFailed ? 'doc-failed' : ''}" data-id="${doc.id}">
+      <div class="doc-card ${isFailed ? 'doc-failed' : ''}" data-id="${doc.id}" data-session-mode="${modeMeta.key}" draggable="${!isFailed}" title="Drag to a folder, or use Options to move">
         <div class="doc-card-info">
           ${leadingIcon}
           <div class="doc-card-text">
@@ -2829,7 +2869,7 @@ const App = {
     }).join('');
 
     // Add pagination controls if more than one page
-    if (isPaginated) {
+    if (isPaginated && totalPages > 1) {
       html += `<nav class="docs-pagination" aria-label="Session pages">
         <button class="docs-pagination-btn" id="docs-prev" ${page <= 1 ? 'disabled' : ''}>← Prev</button>
         <span class="docs-pagination-info" aria-live="polite">${(page - 1) * this._docsPerPage + 1}–${Math.min(page * this._docsPerPage, docs.length)} of ${docs.length} · Page ${page} of ${totalPages}</span>
@@ -2862,6 +2902,36 @@ const App = {
         this.openDocument(card.dataset.id);
       }
     };
+    container.ondragstart = (e) => {
+      const card = e.target.closest('.doc-card[draggable="true"]');
+      if (!card || e.target.closest('button')) { e.preventDefault(); return; }
+      this._dragDocumentId = card.dataset.id;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('application/x-iwrite-document', card.dataset.id);
+      card.classList.add('is-dragging');
+    };
+    container.ondragend = () => {
+      this._dragDocumentId = null;
+      document.querySelectorAll('.doc-card.is-dragging,.folder-card.is-drop-target').forEach(el => el.classList.remove('is-dragging', 'is-drop-target'));
+    };
+  },
+
+  async _moveDraggedDocument(docId, folderId) {
+    const doc = this.documents.find(item => item.id === docId);
+    const folder = this.folders.find(item => item.id === folderId);
+    if (!doc || !folder || doc.folder === folderId || this._folderMovesInFlight?.has(docId)) return;
+    if (!this._folderMovesInFlight) this._folderMovesInFlight = new Set();
+    this._folderMovesInFlight.add(docId);
+    try {
+      await API.moveToFolder(docId, folderId);
+      doc.folder = folderId;
+      this._renderDocumentsView();
+      this.toast(`Added to ${folder.name}`, 'success');
+    } catch {
+      this.toast('Could not move the session. Please try again.', 'error');
+    } finally {
+      this._folderMovesInFlight.delete(docId);
+    }
   },
 
   async openDocument(id) {

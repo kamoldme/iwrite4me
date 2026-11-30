@@ -425,40 +425,117 @@ const Editor = {
     if (sizeDown) sizeDown.onmousedown = (e) => { e.preventDefault(); this._changeFontSize(-1, 'fmt-size-label'); };
     if (sizeUp) sizeUp.onmousedown = (e) => { e.preventDefault(); this._changeFontSize(1, 'fmt-size-label'); };
 
+    const size = document.getElementById('fmt-size-label');
+    const styles = document.getElementById('fmt-paragraph');
+    const layout = document.getElementById('fmt-layout');
+    const restore = () => {
+      this.textarea.focus();
+      const range = this._formatRange;
+      if (range && this.textarea.contains(range.commonAncestorContainer)) {
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    };
+    for (const control of [size, styles, layout]) {
+      control.onpointerdown = () => this._rememberFormatRange();
+    }
+    size.onchange = () => {
+      const value = size.valueAsNumber;
+      restore();
+      if (Number.isFinite(value)) this._setPointSize(value);
+    };
+    size.onkeydown = event => {
+      if (event.key === 'Enter') { event.preventDefault(); size.blur(); restore(); }
+    };
+    styles.onchange = () => {
+      const tag = styles.value;
+      restore();
+      document.execCommand('formatBlock', false, tag);
+      this.updateFormatButtons();
+    };
+    layout.onchange = () => {
+      const [name, value] = layout.value.split(':');
+      restore();
+      if (value) this._spaceParagraphs(name, value);
+      else if (name) document.execCommand(name);
+      layout.value = '';
+      this.updateFormatButtons();
+    };
+    this.textarea.addEventListener('input', this._finishPointSize, true);
     document.addEventListener('selectionchange', this._onSelectionChange);
   },
 
-  _changeFontSize(dir, labelId) {
+  _rememberFormatRange() {
     const sel = window.getSelection();
-    if (!sel || !sel.rangeCount) return;
-    let current = 3;
-    let node = sel.anchorNode;
-    while (node && node !== this.textarea) {
-      if (node.nodeType === 1 && node.tagName === 'FONT' && node.size) {
-        current = parseInt(node.size);
-        break;
-      }
-      node = node.parentNode;
+    if (sel?.rangeCount && this.textarea.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      this._formatRange = sel.getRangeAt(0).cloneRange();
     }
-    const newSize = Math.max(1, Math.min(7, current + dir));
-    document.execCommand('fontSize', false, newSize);
-    // Update both labels
-    const fmtLabel = document.getElementById('fmt-size-label');
-    const selLabel = document.getElementById('sel-size-label');
-    if (fmtLabel) fmtLabel.textContent = newSize;
-    if (selLabel) selLabel.textContent = newSize;
+  },
+
+  _selectionElement() {
+    const node = window.getSelection()?.focusNode;
+    if (!node || !this.textarea.contains(node)) return null;
+    return node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  },
+
+  _changeFontSize(direction) {
+    const element = this._selectionElement();
+    if (element) this._setPointSize(Math.round(parseFloat(getComputedStyle(element).fontSize) * .75) + direction);
+  },
+
+  _setPointSize(points) {
+    const element = this._selectionElement();
+    if (!element || !this.textarea.isContentEditable) return;
+    this._pendingPointSize = Math.min(96, Math.max(6, points));
+    // Reserve one native size as a transient marker. A collapsed selection
+    // produces the marker on the next keystroke. Preserve legacy size-7 text.
+    this.textarea.querySelectorAll('font[size="7"]').forEach(font => {
+      font.style.fontSize = getComputedStyle(font).fontSize;
+      font.removeAttribute('size');
+    });
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand('fontSize', false, '7');
+    this._finishPointSize();
+  },
+
+  _finishPointSize() {
+    if (!Editor._pendingPointSize) return;
+    const fonts = Editor.textarea.querySelectorAll('font[size="7"]');
+    for (const font of fonts) {
+      font.removeAttribute('size');
+      font.style.fontSize = Editor._pendingPointSize + 'pt';
+    }
+    if (fonts.length) Editor._pendingPointSize = null;
+  },
+
+  _spaceParagraphs(property, value) {
+    if (!this._selectionElement()) return;
+    const blocks = 'p, div, li, blockquote, h1, h2, h3, h4, h5, h6';
+    const sel = window.getSelection();
+    if (this._selectionElement().closest(blocks) === this.textarea) document.execCommand('formatBlock', false, 'p');
+    const range = sel.getRangeAt(0);
+    const selected = Array.from(this.textarea.querySelectorAll(blocks)).filter(block =>
+      range.intersectsNode(block) && !block.querySelector(blocks));
+    selected.forEach(block => { block.style[property] = value; });
+    if (selected.length) this.textarea.dispatchEvent(new Event('input', { bubbles: true }));
   },
 
   _onSelectionChange() {
+    Editor._rememberFormatRange();
     Editor.updateFormatButtons();
   },
 
   updateFormatButtons() {
+    const element = this._selectionElement();
+    if (!element) return;
+    const points = Math.round(parseFloat(getComputedStyle(element).fontSize) * .75 * 10) / 10;
+    const size = document.getElementById('fmt-size-label');
+    if (document.activeElement !== size) size.value = this._pendingPointSize || points;
+    document.getElementById('sel-size-label').textContent = this._pendingPointSize || points;
+    document.getElementById('fmt-paragraph').value = element.closest('h1,h2,h3,h4,blockquote')?.localName || 'p';
     document.querySelectorAll('.fmt-btn[data-command]').forEach(btn => {
-      const command = btn.dataset.command;
-      try {
-        btn.classList.toggle('active', document.queryCommandState(command));
-      } catch {}
+      try { btn.classList.toggle('active', document.queryCommandState(btn.dataset.command)); } catch {}
     });
   },
 
@@ -1849,6 +1926,10 @@ const Editor = {
   },
 
   exitEditMode() {
+    document.removeEventListener('selectionchange', this._onSelectionChange);
+    this.textarea.removeEventListener('input', this._finishPointSize, true);
+    this._formatRange = null;
+    this._pendingPointSize = null;
     this.isEditing = false;
     this.titleInput.readOnly = true;
     this.textarea.contentEditable = 'false';
@@ -2708,6 +2789,9 @@ const Editor = {
     const limitEl = document.getElementById('word-limit-indicator');
     if (limitEl) limitEl.style.display = 'none';
     this.stopAudio();
+    this._formatRange = null;
+    this._pendingPointSize = null;
+    this.textarea.removeEventListener('input', this._finishPointSize, true);
     // Unblock copying when session ends
     this._unblockCopy();
     // Reset copy button state (un-gray)
@@ -2804,11 +2888,6 @@ const Editor = {
     document.addEventListener('copy', this._onCopyBlock, true);
     document.addEventListener('cut', this._onCopyBlock, true);
     document.addEventListener('contextmenu', this._onContextMenuBlock, true);
-    // Block text selection during sessions — but let Pro users (and maintenance) select to copy
-    if (!this._copyAllowed()) {
-      this.textarea.style.userSelect = 'none';
-      this.textarea.style.webkitUserSelect = 'none';
-    }
     // Still allow typing in contentEditable
     this.textarea.style.caretColor = 'var(--text-primary)';
   },
