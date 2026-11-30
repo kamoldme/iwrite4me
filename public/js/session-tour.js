@@ -1,0 +1,253 @@
+/* The tour points at real editor controls while the modal keeps them inert. */
+const SessionTour = (() => {
+  const steps = [
+    {
+      targets: ['#editor-timer', '#editor-timer-toggle', '#add-time-5'],
+      title: 'Your writing timer',
+      text: 'The clock shows how much time is left. Use the eye to hide the display while the timer keeps running. Use +5m to add five minutes.'
+    },
+    {
+      panel: 'editor-tools-menu', targets: ['#tools-formatting-row'],
+      title: 'Show or hide formatting',
+      text: 'Open Session tools and choose Formatting to show or hide the toolbar for headings, lists, and text styles.'
+    },
+    {
+      requires: '#editor-tabs-rail', targets: ['#editor-tab-new'],
+      title: 'Keep notes in a separate tab',
+      text: 'Use New tab to keep notes and drafts side by side in the same session. Adding tabs is available on Pro.'
+    },
+    {
+      panel: 'editor-tools-menu', targets: ['#tools-focus-row'],
+      title: 'Focus on your current line',
+      text: 'Focus mode dims the rest of the draft so the line you’re editing stands out. It’s available on Pro.'
+    },
+    {
+      panel: 'editor-audio-dropdown',
+      targets: ['.typewriter-select-wrap', '.audio-section:has(.audio-track) .audio-section-label', '.audio-track[data-audio="lofi1"]'],
+      title: 'Choose how writing sounds',
+      text: 'Open Ambient sound to pick music or background noise, adjust its volume, or choose a typewriter sound for your keys.'
+    },
+    {
+      panel: 'editor-tools-menu', targets: ['#tools-research-row'],
+      title: 'Research beside your draft',
+      text: 'Open the Research assistant to look up a question. It opens beside your draft so you can stay in the session.'
+    },
+    {
+      targets: ['#editor-save-btn'],
+      title: 'Finish and save',
+      text: 'Your draft autosaves while you write. The session completes when the time runs out. Use Complete if you’re ready to finish sooner.'
+    }
+  ];
+  let dialog;
+
+  function canReplay() {
+    return !!App.user?.id && !Editor._guestTrial && Editor.active
+      && Editor.mode === 'normal' && Editor.duration > 0 && !sessionStorage.getItem('activeDuel');
+  }
+
+  async function maybeShow(user, duration) {
+    if (!user?.id || duration <= 0) return;
+    const key = 'iwrite_aristotle_tour_checked:' + user.id;
+    try { if (localStorage.getItem(key)) return; } catch {}
+    try {
+      const { eligible } = await API.getAristotleTourEligibility(AbortSignal.timeout?.(3000));
+      if (!eligible) {
+        try { localStorage.setItem(key, '1'); } catch {}
+        return;
+      }
+    } catch {
+      // An unavailable tour endpoint should never prevent a writing session.
+      return;
+    }
+    const result = await show({ beforeStart: true, duration });
+    if (!result) return;
+    try { localStorage.setItem(key, '1'); } catch {}
+    API.markAristotleTourSeen().catch(() => {});
+  }
+
+  function show({ beforeStart = false, duration = 30 } = {}) {
+    const editor = document.getElementById('editor-container');
+    const tools = document.getElementById('editor-tools-menu');
+    const audio = document.getElementById('editor-audio-dropdown');
+    if (dialog?.open || !editor || !tools || !audio || typeof HTMLDialogElement === 'undefined') {
+      return Promise.resolve(false);
+    }
+
+    const returnFocus = document.getElementById('editor-tools-btn');
+    const panels = [tools, audio];
+    const status = document.getElementById('status-bar');
+    const timer = document.getElementById('editor-timer');
+    const originalTimer = timer.textContent;
+    const previewElements = [
+      [timer, ''], [document.getElementById('editor-timer-toggle'), ''],
+      [document.querySelector('.editor-add-time'), ''],
+      [document.getElementById('editor-save-btn'), 'inline-flex'],
+      [document.getElementById('formatting-toolbar'), 'flex']
+    ];
+    const displays = previewElements.map(([element]) => element.style.display);
+    const tour = document.createElement('dialog');
+    tour.id = 'aristotle-tour';
+    tour.setAttribute('aria-labelledby', 'aristotle-tour-title');
+    tour.setAttribute('aria-describedby', 'aristotle-tour-copy');
+    tour.innerHTML = `
+      <div class="aristotle-tour-spotlight" aria-hidden="true"><span class="aristotle-tour-pointer"></span></div>
+      <section class="aristotle-tour-card">
+        <div class="aristotle-tour-progress" aria-live="polite"></div>
+        <h2 id="aristotle-tour-title" tabindex="-1"></h2>
+        <p id="aristotle-tour-copy"></p>
+        <div class="aristotle-tour-actions">
+          <button type="button" data-tour-action="skip">Skip tour</button>
+          <button type="button" data-tour-action="back">Back</button>
+          <button type="button" data-tour-action="next">Next</button>
+        </div>
+      </section>`;
+    document.body.append(tour);
+    dialog = tour;
+
+    if (beforeStart) {
+      editor.classList.add('active');
+      document.body.classList.add('editor-active');
+      timer.textContent = duration + ':00';
+      previewElements.forEach(([element, display]) => { element.style.display = display; });
+      App._syncToolsToggles?.();
+    }
+    editor.classList.remove('chrome-hidden');
+    status?.classList.remove('chrome-hidden');
+    document.body.classList.add('aristotle-tour-open');
+    tour.showModal();
+
+    const spotlight = tour.querySelector('.aristotle-tour-spotlight');
+    const card = tour.querySelector('.aristotle-tour-card');
+    const heading = tour.querySelector('h2');
+    const copy = tour.querySelector('p');
+    const progress = tour.querySelector('.aristotle-tour-progress');
+    const back = tour.querySelector('[data-tour-action="back"]');
+    const next = tour.querySelector('[data-tour-action="next"]');
+    const availableSteps = () => steps.filter(step => (
+      !step.requires || document.querySelector(step.requires)?.getClientRects().length
+    ));
+    let itinerary = availableSteps();
+    let index = 0;
+    let frame;
+    let result = false;
+
+    function place() {
+      const margin = 12;
+      const width = tour.clientWidth;
+      const height = tour.clientHeight;
+      const rects = itinerary[index].targets.map(selector => document.querySelector(selector))
+        .filter(element => element?.getClientRects().length)
+        .map(element => element.getBoundingClientRect());
+      const cardWidth = card.offsetWidth;
+      const cardHeight = card.offsetHeight;
+      if (!rects.length) {
+        tour.classList.add('aristotle-tour-no-target');
+        card.style.left = Math.max(margin, (width - cardWidth) / 2) + 'px';
+        card.style.top = Math.max(margin, (height - cardHeight) / 2) + 'px';
+        return;
+      }
+      tour.classList.remove('aristotle-tour-no-target');
+      const left = Math.max(3, Math.min(...rects.map(rect => rect.left)) - 6);
+      const top = Math.max(3, Math.min(...rects.map(rect => rect.top)) - 6);
+      const right = Math.min(width - 3, Math.max(...rects.map(rect => rect.right)) + 6);
+      const bottom = Math.min(height - 3, Math.max(...rects.map(rect => rect.bottom)) + 6);
+      Object.assign(spotlight.style, { left: left + 'px', top: top + 'px', width: (right - left) + 'px', height: (bottom - top) + 'px' });
+      const middleX = (left + right - cardWidth) / 2;
+      const middleY = (top + bottom - cardHeight) / 2;
+      const gap = 16;
+      let x = middleX;
+      let y = bottom + gap;
+      if (itinerary[index].panel && left - gap - cardWidth >= margin) {
+        x = left - gap - cardWidth;
+        y = middleY;
+      } else if (y + cardHeight > height - margin) {
+        if (left - gap - cardWidth >= margin) {
+          x = left - gap - cardWidth;
+          y = middleY;
+        } else if (right + gap + cardWidth <= width - margin) {
+          x = right + gap;
+          y = middleY;
+        } else {
+          y = top - gap - cardHeight;
+        }
+      }
+      card.style.left = Math.max(margin, Math.min(x, width - cardWidth - margin)) + 'px';
+      card.style.top = Math.max(margin, Math.min(y, height - cardHeight - margin)) + 'px';
+    }
+
+    function render() {
+      const step = itinerary[index];
+      panels.forEach(panel => { panel.style.display = panel.id === step.panel ? 'block' : 'none'; });
+      if (step.panel) document.getElementById(step.panel).scrollTop = 0;
+      progress.textContent = (index + 1) + ' of ' + itinerary.length;
+      heading.textContent = step.title;
+      copy.textContent = !beforeStart && index === 0 ? step.text + ' Your session keeps running during this replay.' : step.text;
+      back.hidden = index === 0;
+      next.textContent = index < itinerary.length - 1 ? 'Next' : beforeStart ? 'Start writing' : 'Done';
+      place();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(place);
+      heading.focus({ preventScroll: true });
+    }
+
+    function finish(seen = true) {
+      result = seen;
+      if (tour.open) tour.close();
+    }
+
+    function onResize() {
+      const updated = availableSteps();
+      if (updated.length === itinerary.length) {
+        place();
+        return;
+      }
+      const current = updated.indexOf(itinerary[index]);
+      itinerary = updated;
+      index = current >= 0 ? current : Math.min(index, itinerary.length - 1);
+      render();
+    }
+
+    const exitObserver = new MutationObserver(() => {
+      if (!editor.classList.contains('active')) finish(false);
+    });
+    exitObserver.observe(editor, { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('resize', onResize);
+    tour.addEventListener('cancel', event => { event.preventDefault(); finish(); });
+    tour.addEventListener('click', event => {
+      // Keep the editor's outside-click handlers from closing a highlighted menu.
+      event.stopPropagation();
+      const action = event.target.closest('[data-tour-action]')?.dataset.tourAction;
+      if (action === 'skip' || (action === 'next' && index === itinerary.length - 1)) finish();
+      else if (action === 'back' || action === 'next') {
+        index += action === 'next' ? 1 : -1;
+        render();
+      }
+    });
+
+    return new Promise(resolve => {
+      tour.addEventListener('close', () => {
+        cancelAnimationFrame(frame);
+        exitObserver.disconnect();
+        window.removeEventListener('resize', onResize);
+        panels.forEach(panel => { panel.style.display = 'none'; });
+        tour.remove();
+        dialog = null;
+        document.body.classList.remove('aristotle-tour-open');
+        if (beforeStart) {
+          timer.textContent = originalTimer;
+          previewElements.forEach(([element], idx) => { element.style.display = displays[idx]; });
+          App._syncToolsToggles?.();
+          editor.classList.remove('active');
+          document.body.classList.remove('editor-active');
+        } else if (editor.classList.contains('active')) {
+          Editor._lastMove = Date.now();
+          returnFocus?.focus();
+        }
+        resolve(result);
+      }, { once: true });
+      render();
+    });
+  }
+
+  return { canReplay, maybeShow, show };
+})();

@@ -1,4 +1,5 @@
 const express = require('express');
+const { sanitizeDocumentHtml } = require('../utils/sanitize-html');
 const { findMany, findOne, updateOne, deleteOne, insertOne, write } = require('../utils/storage');
 const { authenticate, requireAdmin } = require('../middleware/auth');
 const { logAction } = require('../utils/logger');
@@ -34,6 +35,23 @@ router.get('/feedback', async (req, res, next) => {
     res.json({ items, page, pages: Math.max(1, Math.ceil(count / 25)), total, distribution,
       average: total ? distribution.reduce((sum, row) => sum + row.rating * row.count, 0) / total : null,
       positivePercent: total ? Math.round(distribution.filter(row => row.rating >= 4).reduce((sum, row) => sum + row.count, 0) / total * 100) : null });
+  } catch (err) { next(err); }
+});
+
+// Aggregated activation cohorts from existing records; never select draft text.
+router.get('/growth-funnel', async (req, res, next) => {
+  try {
+    const { pool } = require('../utils/storage');
+    const { growthFunnel } = require('../services/growthFunnel');
+    const [users, documents, logs, payments, guests] = await Promise.all([
+      pool.query(`SELECT id::text AS id, data->>'createdAt' AS "createdAt", data->>'role' AS role, (data->>'isAdmin' = 'true') AS "isAdmin" FROM users`),
+      pool.query(`SELECT data->>'userId' AS "userId", data->>'createdAt' AS "createdAt", data->>'completedAt' AS "completedAt", (data->>'completed' = 'true') AS completed, (data->>'guestTrial' = 'true') AS "guestTrial" FROM documents WHERE COALESCE(data->>'deleted','false') != 'true' AND COALESCE(data->>'deletedBySystem','false') != 'true'`),
+      pool.query(`SELECT data->>'userId' AS "userId", data->>'timestamp' AS timestamp, data->>'action' AS action, data->'details'->>'source' AS source FROM logs WHERE data->>'action' IN ('stripe_checkout_created','stripe_subscription_created')`),
+      pool.query(`SELECT data->>'userId' AS "userId", data->>'state' AS state, data->>'paidAt' AS "paidAt" FROM payment_transactions WHERE data->>'state' = 'paid'`),
+      pool.query(`SELECT started_at AS "startedAt", (claimed_by IS NOT NULL) AS claimed FROM guest_trial_claims WHERE started_at >= NOW() - INTERVAL '7 days'`)
+    ]);
+    res.set('Cache-Control', 'no-store');
+    res.json(growthFunnel({ users: users.rows, documents: documents.rows, logs: logs.rows, payments: payments.rows, guests: guests.rows }));
   } catch (err) { next(err); }
 });
 
@@ -463,14 +481,14 @@ router.get('/documents/:id', async (req, res) => {
   const doc = await findOne('documents.json', d => d.id === req.params.id);
   if (!doc) return res.status(404).json({ error: 'Document not found' });
   const owner = await findOne('users.json', u => u.id === doc.userId);
-  res.json({ ...doc, ownerName: owner ? owner.name : 'Unknown' });
+  res.json({ ...doc, content: sanitizeDocumentHtml(doc.content || ''), ownerName: owner ? owner.name : 'Unknown' });
 });
 
 router.patch('/documents/:id', async (req, res) => {
   const allowedFields = ['title', 'content', 'deleted', 'deletedBySystem'];
   const updates = {};
   for (const field of allowedFields) {
-    if (req.body[field] !== undefined) updates[field] = req.body[field];
+    if (req.body[field] !== undefined) updates[field] = field === 'content' ? sanitizeDocumentHtml(String(req.body.content || '')) : req.body[field];
   }
   // If admin is setting deleted to true (deactivating), mark it
   if (req.body.deleted === true) {
@@ -696,6 +714,7 @@ router.get('/stories/:id', async (req, res) => {
   const comments = await findMany('story-comments.json', c => c.storyId === story.id);
   res.json({
     ...story,
+    content: sanitizeDocumentHtml(story.content || ''),
     authorName: user ? user.name : 'Unknown',
     authorUsername: user ? (user.username || null) : null,
     authorEmail: user ? user.email : null,

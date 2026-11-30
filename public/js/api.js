@@ -96,6 +96,14 @@ const API = {
     return this.request('/documents/session-quota');
   },
 
+  async getAristotleTourEligibility(signal) {
+    return this.request('/documents/aristotle-tour', { signal });
+  },
+
+  async markAristotleTourSeen() {
+    return this.request('/documents/aristotle-tour/seen', { method: 'POST' });
+  },
+
   async recordBlockedSessionAttempt() {
     return this.request('/documents/session-quota/blocked-attempt', { method: 'POST' });
   },
@@ -171,6 +179,10 @@ const API = {
 
   async getFriends(page = 1, sort = 'added', limit = 10) {
     return this.request(`/friends?page=${page}&sort=${sort}&limit=${limit}`);
+  },
+
+  async getFriendPresence() {
+    return this.request('/friends/presence');
   },
 
   async getFriendRequests() {

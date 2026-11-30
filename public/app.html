@@ -37,32 +37,34 @@
   <title>iWrite4.me — Dashboard</title>
   
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,700;1,900&family=Instrument+Sans:wght@400;500;600;700&family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Space+Grotesk:wght@500;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,700;1,900&family=Instrument+Sans:wght@400;500;600;700&family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Space+Grotesk:wght@400;500;700&family=Nunito:wght@400;500;700;800&display=swap" rel="stylesheet">
   <!-- Fraunces (serif) + Caveat (handwriting): used by the "Test Mode" (Writer's Desk) theme -->
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Story+Script&family=Caveat:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=1">
   <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512x512.png?v=1">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="/css/style.css?v=147">
-  <link rel="stylesheet" href="/css/redesign.css?v=27">
+  <link rel="stylesheet" href="/css/style.css?v=guest-trial-1">
+  <link rel="stylesheet" href="/css/redesign.css?v=30">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="/css/feedback.css?v=5">
   <link rel="stylesheet" href="/css/daily-limit.css?v=2">
   <link rel="stylesheet" href="/css/click-payment.css?v=2">
   <link rel="stylesheet" href="/css/ui-polish.css?v=3">
-  <link rel="stylesheet" href="/css/glow-widgets.css?v=2">
-  <link rel="stylesheet" href="/css/staging-chrome.css?v=3">
+  <link rel="stylesheet" href="/css/glow-widgets.css?v=4">
+  <link rel="stylesheet" href="/css/staging-chrome.css?v=4">
   <link rel="stylesheet" href="/css/staging-surfaces.css?v=3">
   <link rel="stylesheet" href="/css/sidebar-redesign.css?v=2">
-  <link rel="stylesheet" href="/css/workspace-pages.css?v=3">
-  <link rel="stylesheet" href="/css/app-editorial.css?v=27">
-  <link rel="stylesheet" href="/css/app-surfaces.css?v=first-draft-1">
-  <link rel="stylesheet" href="/css/session-workspace.css?v=session-library-2">
+  <link rel="stylesheet" href="/css/workspace-pages.css?v=staging-dashboard-2">
+  <link rel="stylesheet" href="/css/app-editorial.css?v=staging-dashboard-2">
+  <link rel="stylesheet" href="/css/app-surfaces.css?v=staging-dashboard-2">
+  <link rel="stylesheet" href="/css/session-workspace.css?v=staging-dashboard-2">
+  <link rel="stylesheet" href="/css/session-tour.css?v=1">
+  <link rel="stylesheet" href="/css/auth-editorial.css?v=3">
 </head>
 <body class="glow-dashboard">
   <p id="app-load-status" role="status">Opening iWrite…</p>
   <!-- Desktop-only gate: the writing app needs a real keyboard + screen. Shown on phones. -->
-  <div id="mobile-gate" aria-hidden="true">
+  <div id="mobile-gate">
     <div class="mobile-gate-inner">
       <img class="mobile-gate-mark" src="/media/iwrite-logo.png" alt="">
       <div class="mobile-gate-logo">iWrite4.me</div>
@@ -71,53 +73,14 @@
     </div>
   </div>
   <div id="auth-view" class="auth-container" style="display:none">
-    <div class="auth-monsters-panel auth-visual-panel">
-      <div class="auth-visual-bg" aria-hidden="true">
-        <span class="auth-visual-bg-layer active" style="background-image: url('/media/auth-writing-background.jpeg')"></span>
-        <span class="auth-visual-bg-layer" style="background-image: url('/media/auth-slide-2.jpg')"></span>
-        <span class="auth-visual-bg-layer" style="background-image: url('/media/auth-slide-3-desk.jpg')"></span>
+    <aside class="auth-intro" aria-label="About iWrite">
+      <div class="auth-illustrations" aria-hidden="true">
+        <span class="auth-illustration" style="background-image:url('/media/auth-writing-background.jpeg')"></span>
+        <span class="auth-illustration" style="background-image:url('/media/auth-slide-2.jpg')"></span>
+        <span class="auth-illustration" style="background-image:url('/media/auth-slide-3-desk.jpg')"></span>
       </div>
-      <div class="auth-visual-content">
-        <div class="auth-visual-slides" aria-live="polite">
-          <article class="auth-visual-slide active">
-            <div class="auth-visual-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none">
-                <path d="M5 19.5c4.5-2.1 9.1-2.1 14 0V6.2c-4.9-2.2-9.5-2.2-14 0v13.3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                <path d="M8 8.6c2.6-.7 5.2-.7 8 0M8 12c2.6-.7 5.2-.7 8 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-              </svg>
-            </div>
-            <h1>First step to a finished draft</h1>
-            <p>Write in a calmer room, then keep the streak going with sessions, goals, and real progress.</p>
-          </article>
-          <article class="auth-visual-slide">
-            <div class="auth-visual-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none">
-                <path d="M12 4v16M5 12h14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
-                <path d="M7.5 6.5c3-2 6-2 9 0M7.5 17.5c3 2 6 2 9 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-              </svg>
-            </div>
-            <h1>Keep the page alive</h1>
-            <p>Focused writing works best when the room is soft, but the session still asks you to stay.</p>
-          </article>
-          <article class="auth-visual-slide">
-            <div class="auth-visual-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none">
-                <path d="M7 5h10v14H7z" stroke="currentColor" stroke-width="1.8"/>
-                <path d="M9.5 8h5M9.5 11h5M9.5 14h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-              </svg>
-            </div>
-            <h1>Return before it fades</h1>
-            <p>Drafts grow through repeated returns: one session, one streak, one page saved before it is lost.</p>
-          </article>
-        </div>
-        <div class="auth-visual-dots" aria-label="Auth welcome slides">
-          <button type="button" class="active" data-auth-slide="0" aria-label="Show first slide"></button>
-          <button type="button" data-auth-slide="1" aria-label="Show second slide"></button>
-          <button type="button" data-auth-slide="2" aria-label="Show third slide"></button>
-        </div>
-      </div>
-      <div id="auth-monsters"></div>
-    </div>
+      <a href="/" class="auth-intro-logo" aria-label="iWrite4.me home"><img src="/media/iwrite-logo.png" alt=""><span>iWrite4.me</span></a>
+    </aside>
     <div class="auth-form-panel">
       <a href="/" class="auth-back-btn" id="auth-back-global">&#8592; Back</a>
       <div class="auth-card">
@@ -351,7 +314,7 @@
                 <span class="dashboard-hero-kicker" id="hero-kicker">Your writing today</span>
               </div>
               <div class="td-hero-actions">
-                <button class="btn btn-primary btn-large dashboard-start-btn" id="new-doc-btn">START WRITING</button>
+                <button class="btn btn-primary btn-large dashboard-start-btn" id="new-doc-btn">Start writing</button>
                 <button class="stories-icon-btn dashboard-notif-btn" id="dashboard-notif-btn" title="Notifications" aria-label="Notifications">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 10-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
                 </button>
@@ -374,17 +337,17 @@
             <div class="dash-stat-card dash-stat-words">
               <div class="dash-stat-emoji" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h6"/></svg></div>
               <div class="dash-stat-value" id="total-words">0</div>
-              <div class="dash-stat-label">Session Words</div>
+              <div class="dash-stat-label">Words written</div>
             </div>
             <div class="dash-stat-card dash-stat-sessions" style="cursor:pointer" onclick="App.switchView('documents')" title="View all sessions">
               <div class="dash-stat-emoji" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 2v4M16 2v4M4 10h16m-12 5 3 3 5-5"/></svg></div>
               <div class="dash-stat-value" id="total-sessions">0</div>
-              <div class="dash-stat-label">Sessions Done</div>
+              <div class="dash-stat-label">Sessions</div>
             </div>
             <div class="dash-stat-card dash-stat-streak" style="cursor:pointer" onclick="App.openStreakPopup()">
               <div class="dash-stat-emoji" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3c1 5-4 5-2 9 1-2 3-2 4-4 4 4 5 8 1 12-5 4-12 0-11-5 0-3 3-5 3-7 0 3 2 3 2 3-1-4 2-6 3-8Z"/></svg></div>
               <div class="dash-stat-value" id="current-streak">0</div>
-              <div class="dash-stat-label">Day Streak</div>
+              <div class="dash-stat-label">Day streak</div>
               <div class="dash-stat-sub" id="longest-streak-text">Best: 0</div>
             </div>
             <div class="dash-stat-card dash-stat-xp">
@@ -971,7 +934,7 @@
             <span style="font-size:14px">&#x1F4DC;</span> History
           </button>
           <div class="upgrade-hero">
-            <h1 class="upgrade-title">Unlock Your Full <span class="upgrade-pro-badge">Pro</span> Potential</h1>
+            <h1 class="upgrade-title">Write without the daily limit</h1>
             <p class="upgrade-subtitle">Three sessions a day with Free. Unlimited sessions, flexible timers and more room to write with Pro.</p>
             <div class="upgrade-pay-logos" id="upgrade-pay-logos"></div>
           </div>
@@ -1146,6 +1109,9 @@
           <span class="heart" data-idx="1">❤</span>
           <span class="heart" data-idx="2">❤</span>
         </div>
+          <button type="button" class="tool editor-playing-sound chrome-el" id="editor-playing-sound" title="Open sound controls" aria-label="Sound playing — open sound controls" aria-controls="editor-audio-dropdown" aria-expanded="false" hidden>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </button>
           <div class="editor-paper-zoom chrome-el" role="group" aria-label="Paper zoom">
             <button type="button" id="paper-zoom-out" title="Zoom paper out" aria-label="Zoom paper out">−</button>
             <button type="button" id="paper-zoom-reset" title="Reset paper to 100%" aria-label="Reset paper zoom to 100%"><span id="paper-zoom-value" aria-live="polite">100%</span></button>
@@ -1198,6 +1164,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="9" y1="14" x2="13" y2="14"/></svg>
                 <span class="menu-row-label">Comment history</span>
               </button>
+              <button type="button" class="menu-row" id="tools-replay-tour-row" style="display:none">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 5v7h7"/><path d="m11 9 5 3-5 3Z"/></svg>
+                <span class="menu-row-label">Replay tour</span>
+              </button>
             </div>
           </div>
           <div class="editor-font-size-controls" style="display:none;align-items:center;gap:2px;margin-right:6px">
@@ -1215,7 +1185,6 @@
             <span style="position:absolute;top:2px;right:1px;font-size:6px;font-weight:800;letter-spacing:.3px;color:#fff;background:var(--accent);border-radius:3px;padding:1px 2px;line-height:1;pointer-events:none">PRO</span>
           </button>
           <div class="editor-focus-dropdown" id="editor-focus-dropdown" style="display:none">
-            <div class="focus-drop-header">Focus Mode</div>
             <p class="focus-drop-desc">Dims every line except the one you're on — keeps your eyes locked to the words as they come.</p>
             <button type="button" class="focus-big-toggle" id="focus-big-toggle-btn">
               <span class="focus-toggle-track"><span class="focus-toggle-thumb"></span></span>
@@ -1510,7 +1479,7 @@
     <div class="modal-overlay" id="session-modal" role="dialog" aria-modal="true" aria-labelledby="session-picker-title">
       <div class="mp-shell" id="session-modal-wrapper">
         <div class="mp-topbar">
-          <h1 class="mp-title" id="session-picker-title">Choose your <span class="mp-title-accent">writing mode</span></h1>
+          <h1 class="mp-title" id="session-picker-title">Choose a mode</h1>
           <button class="tool mp-close-btn" id="modal-cancel" title="Close">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
@@ -1639,7 +1608,7 @@
           </div>
           <div class="mp-bottom-right">
             <div class="mp-summary" id="mp-summary"></div>
-            <button class="mp-start-btn" id="modal-start">START WRITING</button>
+            <button class="mp-start-btn" id="modal-start">Start writing</button>
           </div>
         </section>
       </div>
@@ -1652,7 +1621,7 @@
         <p id="daily-limit-reset" class="daily-limit-reset"></p>
         <p id="daily-limit-description">Go Pro for unlimited sessions and support iWrite's development.</p>
         <div class="daily-limit-prices">
-          <p><strong id="daily-limit-stripe-price">$1.99/month</strong><img class="daily-limit-logo daily-limit-logo-stripe" src="/img/stripe.svg?v=1" alt="Stripe"></p>
+          <p><strong id="daily-limit-stripe-price">$2.99/month</strong><img class="daily-limit-logo daily-limit-logo-stripe" src="/img/stripe.svg?v=1" alt="Stripe"></p>
           <p><strong id="daily-limit-click-price">24,990 so'm/month</strong><img class="daily-limit-logo daily-limit-logo-click" src="/img/click-logo.png?v=1" alt="Click"></p>
         </div>
         <div class="daily-limit-actions">
@@ -1959,17 +1928,18 @@
   </div>
 
   <script src="/js/notification-policy.js?v=1"></script>
-  <script src="/js/api.js?v=26"></script>
+  <script src="/js/api.js?v=28"></script>
   <script src="/js/tree.js?v=18"></script>
   <script src="/js/monsters.js?v=18"></script>
   <script src="/js/feedback.js?v=optional-feedback-2"></script>
-  <script src="/js/editor.js?v=session-library-2"></script>
-  <script src="/js/app.js?v=dashboard-refresh-1"></script>
-  <script src="/js/stories.js?v=24"></script>
+  <script src="/js/editor.js?v=staging-dashboard-2"></script>
+  <script src="/js/session-tour.js?v=1"></script>
+  <script src="/js/app.js?v=staging-dashboard-2"></script>
+  <script src="/js/stories.js?v=26"></script>
   <script src="/js/paper-zoom.js?v=5"></script>
-  <script src="/js/glow-widgets.js?v=dashboard-refresh-1"></script>
+  <script src="/js/glow-widgets.js?v=staging-dashboard-2"></script>
   <script src="/js/staging-chrome.js?v=6"></script>
-  <script src="/js/workspace-pages.js?v=first-draft-1"></script>
+  <script src="/js/workspace-pages.js?v=staging-dashboard-2"></script>
   <script>
     fetch('/api/version').then(r => r.json()).then(d => {
       const el = document.getElementById('version-tag');

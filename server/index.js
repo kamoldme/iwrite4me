@@ -50,6 +50,7 @@ app.use(helmet({
         "'unsafe-eval'",
         'https://www.googletagmanager.com',
         'https://www.google-analytics.com',
+        'https://static.cloudflareinsights.com',
         'https://accounts.google.com',
         'https://apis.google.com',
         'https://js.stripe.com',
@@ -58,7 +59,7 @@ app.use(helmet({
         'https://s.ytimg.com'
       ],
       scriptSrcAttr: ["'unsafe-inline'"],
-      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://accounts.google.com/gsi/style'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
       imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
       // Background music streams from archive.org (/download/ 302-redirects to ia*.us.archive.org)
@@ -66,6 +67,10 @@ app.use(helmet({
       connectSrc: [
         "'self'",
         'https://www.google-analytics.com',
+        'https://www.googletagmanager.com',
+        'https://*.google-analytics.com',
+        'https://www.google.com',
+        'https://cloudflareinsights.com',
         'https://accounts.google.com',
         'https://api.stripe.com'
       ],
@@ -261,9 +266,9 @@ app.set('activeUsers', activeUsers); // share with routes
 app.use('/api', (req, res, next) => {
   if (req.headers.authorization) {
     try {
-      const jwt = require('jsonwebtoken');
+      const { verifyToken } = require('./middleware/auth');
       const token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'iwrite-dev-secret-change-in-production');
+      const decoded = verifyToken(token);
       if (decoded.id) {
             const existing = activeUsers.get(decoded.id);
             if (existing) {
@@ -469,6 +474,7 @@ app.get('/join/:code', async (req, res) => {
 // Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/documents', require('./routes/documents'));
+app.use('/api/guest-trial', require('./routes/guest-trial'));
 app.use('/api/friends', require('./routes/friends'));
 app.use('/api/stories', require('./routes/stories'));
 app.use('/api/admin', require('./routes/admin'));
@@ -578,8 +584,8 @@ app.get('/api/leaderboard', async (req, res) => {
     const auth = req.headers.authorization || '';
     if (auth.startsWith('Bearer ')) {
       try {
-        const jwt = require('jsonwebtoken');
-        const decoded = jwt.verify(auth.split(' ')[1], process.env.JWT_SECRET || 'iwrite-dev-secret-change-in-production');
+        const { verifyToken } = require('./middleware/auth');
+        const decoded = verifyToken(auth.split(' ')[1]);
         userId = decoded.id || null;
       } catch {}
     }
@@ -771,6 +777,9 @@ app.get('/shared/:token', (req, res) => {
 app.get('/story/:id', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'story.html'));
 });
+app.get('/writing-sprint', (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'writing-sprint.html'));
+});
 app.get('/privacy', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'privacy.html'));
 });
@@ -904,9 +913,12 @@ async function start() {
   try {
     await initDB();
     await seedPromptsIfEmpty();
-    const adminPass = process.env.ADMIN_PASSWORD || 'Admin1234';
+    const adminPass = process.env.ADMIN_PASSWORD;
+    if (!adminPass) console.warn('ADMIN_PASSWORD is not configured; existing admin credentials will be preserved and no admin will be seeded.');
     const admin = await findOne('users.json', u => u.email === 'admin@iwrite4.me');
-    if (!admin) {
+    const { adminBootstrapAction } = require('./utils/admin-bootstrap');
+    const adminAction = adminBootstrapAction({ exists: !!admin, password: adminPass, staging: process.env.STAGING_MODE === '1' });
+    if (adminAction === 'seed') {
       const hash = await bcrypt.hash(adminPass, 12);
       await insertOne('users.json', {
         id: uuid(),
@@ -921,8 +933,8 @@ async function start() {
         createdAt: new Date().toISOString()
       });
       console.log('Admin account seeded');
-    } else if (process.env.STAGING_MODE !== '1') {
-      // Always sync admin password with env/default on startup
+    } else if (adminAction === 'sync') {
+      // Only sync when an explicit administrator password is configured.
       const hash = await bcrypt.hash(adminPass, 12);
       await updateOne('users.json', u => u.email === 'admin@iwrite4.me', { password: hash, role: 'admin' });
       console.log('Admin password synced');

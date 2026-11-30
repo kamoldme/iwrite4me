@@ -1,5 +1,59 @@
 # Changelog
 
+## [3.6.24.1] - 2026-11-09
+
+### Added
+- Publish a practical writing sprint guide with an agenda and original prompts.
+- Show privacy-conscious signup cohorts, seven-day activation, guest preview saves and payment indicators in the admin dashboard.
+
+## [3.6.24.0] - 2026-11-09
+
+### Added
+- Offer a 30-minute guest writing session in the existing timed editor, with locally preserved drafts and account recovery.
+- Limit guest previews to one per network every seven days without using the account's daily session allowance.
+
+### Fixed
+- Keep the desktop-only phone notice readable and avoid consuming a guest preview on phones.
+
+## [3.6.23] - 2026-11-08
+
+### Changed
+- Show a crossed-out 35,990 followed by bold ~25,000 UZS on landing and dashboard monthly pricing.
+- Preserve the production Docker build, source release manifest, and deployment configuration in Git.
+
+## [3.6.22] - 2026-11-07
+
+### Changed
+- Set monthly Pro pricing to USD 2.99 across the platform and configure checkout to use the new Stripe price.
+
+## [3.6.21] - 2026-11-07
+
+### Changed
+- Add personal dashboard greetings, local-day word counts, quieter stat cards, clearer calls to action, and empty-chart handling.
+
+### Fixed
+- Sanitize document HTML on reads and writes, including shared documents and administrator edits.
+- Escape administrative mode labels and referral names, and parse document exports inertly.
+
+
+## [3.6.20] - 2026-11-01
+
+### Changed
+- Increase reflection prompt text size by 15% in light and dark modes.
+
+## [3.6.19] - 2026-11-01
+
+### Changed
+- Keep the leave-tab countdown from starting when interacting with embedded audio, and play a siren when the countdown starts.
+- Start the 40 Hz track at 35 seconds and hide the playing-sound shortcut with the idle toolbar.
+
+## [3.6.18] - 2026-11-01
+
+### Changed
+- Tighten the sound controls and add a shortcut while audio is playing.
+- Start the 40 Hz recording at 20 seconds and skip the intro when it loops.
+- Refine session pagination, settings cards, and sidebar and theme transitions.
+
 ## [3.3.0] - 2026-06-20
 
 ### Added

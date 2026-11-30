@@ -48,6 +48,16 @@ const Editor = {
   get tabWarningTimer() { return document.getElementById('tab-warning-timer'); },
 
   _saveSessionState() {
+    if (this._guestTrial && this.active) {
+      try {
+        const trial = JSON.parse(localStorage.getItem('iwrite_guest_trial') || '{}');
+        if (!trial.token) return;
+        Object.assign(trial, { title: this.titleInput.value, content: this._serializeTabs(), tabFonts: this._serializeTabFonts(), activeTabIdx: this._activeTabIdx });
+        localStorage.setItem('iwrite_guest_trial', JSON.stringify(trial));
+        this._lastSavedAt = Date.now();
+        return true;
+      } catch { App.toast('Could not save the draft on this device. Copy your writing before leaving.', 'error'); return false; }
+    }
     if (!this.active || !this.documentId) return;
     try {
       localStorage.setItem('editor_session', JSON.stringify({
@@ -58,7 +68,9 @@ const Editor = {
         mode: this.mode,
         lastKeystroke: this.lastKeystroke,
         title: this.titleInput.value,
-        content: this._serializeTabs()
+        content: this._serializeTabs(),
+        tabFonts: this._serializeTabFonts(),
+        activeTabIdx: this._activeTabIdx
       }));
     } catch {}
   },
@@ -91,7 +103,7 @@ const Editor = {
   // single-tab documents load back in unchanged (no marker = one tab).
   _tabMarkerRe: /<!--iwrite-tab:([^>]*?)-->/g,
 
-  _initTabs(html) {
+  _initTabs(html, tabFonts, activeTabIdx = 0) {
     const re = new RegExp(this._tabMarkerRe.source, 'g');
     const parts = (html || '').split(re);
     if (parts.length <= 1) {
@@ -105,8 +117,11 @@ const Editor = {
         this._tabs.push({ name: parts[i] || 'Draft', html: parts[i + 1] || '' });
       }
     }
-    this._activeTabIdx = 0;
-    this.textarea.innerHTML = this._tabs[0].html;
+    const fallback = this._defaultFont();
+    this._tabs.forEach((tab, i) => { tab.font = this._validFont(tabFonts?.[i]) ? tabFonts[i] : fallback; });
+    this._activeTabIdx = Number.isInteger(activeTabIdx) && this._tabs[activeTabIdx] ? activeTabIdx : 0;
+    this.textarea.innerHTML = this._tabs[this._activeTabIdx].html;
+    this.setFont(this._tabs[this._activeTabIdx].font, { persistDefault: false, markDirty: false });
     this._renderTabsList();
   },
 
@@ -114,6 +129,10 @@ const Editor = {
     if (this._tabs && this._tabs[this._activeTabIdx]) this._tabs[this._activeTabIdx].html = this.textarea.innerHTML;
     if (!this._tabs || this._tabs.length <= 1) return (this._tabs && this._tabs[0] && this._tabs[0].html) || this.textarea.innerHTML;
     return this._tabs.map(t => `<!--iwrite-tab:${t.name}-->${t.html}`).join('');
+  },
+
+  _serializeTabFonts() {
+    return (this._tabs || []).map(tab => this._validFont(tab.font) ? tab.font : this._defaultFont());
   },
 
   _tabWordCount(html) {
@@ -140,10 +159,14 @@ const Editor = {
     if (!this._tabs || this._tabs.length <= 1 || !this._tabs[idx]) return;
     const ok = await App.showConfirm(`Delete "${this._tabs[idx].name}"? This can't be undone.`);
     if (!ok) return;
+    if (idx !== this._activeTabIdx) this._tabs[this._activeTabIdx].html = this.textarea.innerHTML;
     this._tabs.splice(idx, 1);
     if (this._activeTabIdx >= this._tabs.length) this._activeTabIdx = this._tabs.length - 1;
     else if (this._activeTabIdx > idx) this._activeTabIdx -= 1;
     this.textarea.innerHTML = this._tabs[this._activeTabIdx].html;
+    this.setFont(this._tabs[this._activeTabIdx].font, { persistDefault: false, markDirty: false });
+    if (this.isEditing) this.isDirty = true;
+    if (this.active) this._saveSessionState();
     this._renderTabsList();
     this.updateWordCount();
   },
@@ -153,6 +176,8 @@ const Editor = {
     this._tabs[this._activeTabIdx].html = this.textarea.innerHTML;
     this._activeTabIdx = idx;
     this.textarea.innerHTML = this._tabs[idx].html;
+    this.setFont(this._tabs[idx].font, { persistDefault: false, markDirty: false });
+    if (this.active) this._saveSessionState();
     this._renderTabsList();
     this.updateWordCount();
     this.textarea.focus();
@@ -161,9 +186,12 @@ const Editor = {
   _addTab() {
     if (!this._tabs) return;
     this._tabs[this._activeTabIdx].html = this.textarea.innerHTML;
-    this._tabs.push({ name: `Draft ${this._tabs.length + 1}`, html: '' });
+    this._tabs.push({ name: `Draft ${this._tabs.length + 1}`, html: '', font: this._defaultFont() });
     this._activeTabIdx = this._tabs.length - 1;
     this.textarea.innerHTML = '';
+    this.setFont(this._tabs[this._activeTabIdx].font, { persistDefault: false, markDirty: false });
+    if (this.isEditing) this.isDirty = true;
+    if (this.active) this._saveSessionState();
     this._renderTabsList();
     this.updateWordCount();
     this.textarea.focus();
@@ -191,6 +219,10 @@ const Editor = {
     input.select();
     const commit = () => {
       this._tabs[idx].name = input.value.trim() || current;
+      if (this._tabs[idx].name !== current) {
+        if (this.isEditing) this.isDirty = true;
+        if (this.active) this._saveSessionState();
+      }
       this._renderTabsList();
     };
     input.addEventListener('blur', commit, { once: true });
@@ -202,6 +234,8 @@ const Editor = {
   },
 
   async start(duration, mode, opts = {}) {
+    this._guestTrial = !!opts.guestTrial;
+    if (mode !== 'zen') this._primeTabAlarm();
     this.duration = duration;
     this.mode = mode;
     this.abandoned = false;
@@ -222,7 +256,9 @@ const Editor = {
     this._chillExpiring = false;
     if (typeof CommentSystem !== 'undefined') CommentSystem.destroy();
 
-    try {
+    if (this._guestTrial) {
+      this.documentId = null;
+    } else try {
       this._createRequestId = this._createRequestId || (window.crypto?.randomUUID?.() || null);
       const doc = await API.createDocument(this.titleInput.value || 'Untitled', '', mode, this.sessionTopic, this.dangerVariant, this._createRequestId);
       this.documentId = doc.id;
@@ -241,7 +277,7 @@ const Editor = {
 
     // Enter fullscreen for Time + Dangerous (Zen has no tab-lock)
     this._fullscreenActive = false;
-    if (mode !== 'zen') {
+    if (mode !== 'zen' && !this._guestTrial) {
       try {
         const el = document.documentElement;
         const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
@@ -255,7 +291,7 @@ const Editor = {
       await this.runCountdown();
     }
 
-    this.startTime = Date.now();
+    this.startTime = this._guestTrial ? new Date(opts.guestTrial.startedAt).getTime() : Date.now();
     this.lastKeystroke = Date.now();
     this._pausedMs = 0;
     this._pauseStart = null;
@@ -268,8 +304,10 @@ const Editor = {
     this.textarea.focus();
     this._baseWordCount = 0;
     this._lastSavedAt = null;
-    this._tabs = [{ name: 'Draft', html: '' }];
+    this._tabs = [{ name: 'Draft', html: '', font: this._defaultFont() }];
     this._activeTabIdx = 0;
+    if (this._guestTrial && opts.guestTrial.content) this._initTabs(opts.guestTrial.content, opts.guestTrial.tabFonts, opts.guestTrial.activeTabIdx);
+    this.setFont(this._tabs[this._activeTabIdx].font, { persistDefault: false, markDirty: false });
     this._renderTabsList();
     this._lastMove = Date.now();
     this.container.classList.remove('chrome-hidden');
@@ -322,7 +360,7 @@ const Editor = {
     document.getElementById('editor-timer').style.display = '';
     document.getElementById('editor-timer-toggle').style.display = '';
     // Hide +1m/+5m for duels (fixed window) and Zen (no timer pressure / no XP — pointless)
-    document.querySelector('.editor-add-time').style.display = (isDuel || mode === 'zen') ? 'none' : '';
+    document.querySelector('.editor-add-time').style.display = (isDuel || mode === 'zen' || this._guestTrial) ? 'none' : '';
     document.getElementById('duel-add-time-btn').style.display = isDuel ? '' : 'none';
     this._timerHidden = false;
     this._timerMasked = false;
@@ -360,27 +398,32 @@ const Editor = {
     this.autoSaveInterval = setInterval(() => this.autoSave(), 10000);
 
     this.textarea.addEventListener('input', this.onInput);
+    if (this._guestTrial) this.titleInput.addEventListener('input', this._guestTitleSave = () => this._saveSessionState());
     this.textarea.addEventListener('keydown', this.onKeydown);
     this.textarea.addEventListener('paste', this.onPaste);
     this.loadWritingPrefs();
-    document.addEventListener('visibilitychange', this.onVisibilityChange);
-    document.addEventListener('fullscreenchange', this.onFullscreenChange);
-    window.addEventListener('blur', this.onWindowBlur);
-    window.addEventListener('focus', this.onWindowFocus);
-    this._startFocusCheck();
+    if (!this._guestTrial) {
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
+      document.addEventListener('fullscreenchange', this.onFullscreenChange);
+      window.addEventListener('blur', this.onWindowBlur);
+      window.addEventListener('focus', this.onWindowFocus);
+      this._startFocusCheck();
+    }
     if (mode !== 'dangerous') this.bindFormatting();
     this.updateWordCount();
 
     // Block all copying during active session
-    this._blockCopy();
+    if (!this._guestTrial) this._blockCopy();
 
     // Save session state periodically so it survives page refresh
     this.sessionSaveInterval = setInterval(() => this._saveSessionState(), 5000);
     this._saveSessionState();
 
     // Heartbeat: tell server this user is actively writing (for "Writing Now" counter)
-    this._heartbeatInterval = setInterval(() => this._sendHeartbeat(), 5000);
-    this._sendHeartbeat();
+    if (!this._guestTrial) {
+      this._heartbeatInterval = setInterval(() => this._sendHeartbeat(), 5000);
+      this._sendHeartbeat();
+    }
 
     // Show target word count in status bar
     this._updateWordsRemaining();
@@ -611,6 +654,7 @@ const Editor = {
     }
 
     Editor.updateWordCount();
+    if (Editor._guestTrial) Editor._saveSessionState();
     Editor._updateWordsRemaining();
     Editor._checkMotivation();
     Editor.textarea.style.color = '';
@@ -623,6 +667,7 @@ const Editor = {
   },
 
   onKeydown: (e) => {
+    if (Editor.active && Editor.mode !== 'zen' && (!Editor._tabAlarmContext || Editor._tabAlarmContext.state === 'suspended')) Editor._primeTabAlarm();
     // Typewriter sound — fire on character keys, space, enter, backspace
     if (Editor._typewriterSound && e.key && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace')) {
       Editor._playTypeClick(e.key);
@@ -819,16 +864,21 @@ const Editor = {
     }
   },
 
-  // Fired when the browser window loses focus (any focus loss counts)
+  // Focus can move into the embedded player without leaving the browser tab.
   onWindowBlur: () => {
     if (!Editor.active || Editor.abandoned) return;
-    Editor.onTabLeave();
+    // Wait for the browser to settle focus: iframe clicks also emit window blur.
+    setTimeout(() => {
+      if (Editor.active && !Editor.abandoned && (document.hidden || !document.hasFocus())) {
+        Editor.onTabLeave();
+      }
+    }, 0);
   },
 
   // Fired when the browser window regains focus
   onWindowFocus: () => {
     if (!Editor.active || Editor.abandoned) return;
-    Editor.onTabReturn();
+    if (Editor.tabCountdown || Editor._pauseStart) Editor.onTabReturn();
   },
 
   // Periodic focus check — catches iframe focus stealing that bypasses blur/visibilitychange
@@ -853,6 +903,51 @@ const Editor = {
     return (this._pausedMs || 0) + (this._pauseStart ? Date.now() - this._pauseStart : 0);
   },
 
+  _primeTabAlarm() {
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      const ctx = this._tabAlarmContext ||= new AudioContext();
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    } catch {}
+  },
+
+  _startTabAlarm() {
+    if (this._tabAlarmNodes) return;
+    try {
+      const ctx = this._tabAlarmContext;
+      if (!ctx || ctx.state !== 'running') return;
+      const siren = ctx.createOscillator();
+      const sweep = ctx.createOscillator();
+      const depth = ctx.createGain();
+      const volume = ctx.createGain();
+      const now = ctx.currentTime;
+      siren.type = 'sawtooth';
+      siren.frequency.value = 520;
+      sweep.frequency.value = 0.8;
+      depth.gain.value = 210;
+      volume.gain.setValueAtTime(0, now);
+      volume.gain.linearRampToValueAtTime(0.045, now + 0.1);
+      sweep.connect(depth); depth.connect(siren.frequency);
+      siren.connect(volume); volume.connect(ctx.destination);
+      siren.start(); sweep.start();
+      this._tabAlarmNodes = { siren, sweep, volume };
+    } catch {}
+  },
+
+  _stopTabAlarm() {
+    const nodes = this._tabAlarmNodes;
+    if (!nodes) return;
+    this._tabAlarmNodes = null;
+    try {
+      const now = this._tabAlarmContext.currentTime;
+      nodes.volume.gain.cancelScheduledValues(now);
+      nodes.volume.gain.setTargetAtTime(0, now, 0.02);
+      nodes.siren.stop(now + 0.1);
+      nodes.sweep.stop(now + 0.1);
+    } catch {}
+  },
+
   onTabLeave() {
     if (this.abandoned || !this.active) return;
     if (this.mode === 'zen') {
@@ -861,6 +956,7 @@ const Editor = {
       return;
     }
     if (this.tabCountdown) return;
+    this._startTabAlarm();
     this.tabLeftTime = Date.now();
     this.tabWarning.classList.add('active');
     this.tabWarningTimer.textContent = this.tabGracePeriod;
@@ -877,6 +973,7 @@ const Editor = {
   },
 
   onTabReturn() {
+    this._stopTabAlarm();
     // Accumulate paused time (zen mode)
     if (this._pauseStart) {
       this._pausedMs = (this._pausedMs || 0) + (Date.now() - this._pauseStart);
@@ -1555,11 +1652,13 @@ const Editor = {
   },
 
   async autoSave() {
+    if (this._guestTrial) { this._saveSessionState(); return; }
     if (!this.active || !this.documentId || this.abandoned) return;
     try {
       await API.updateDocument(this.documentId, {
         title: this.titleInput.value,
-        content: this._serializeTabs()
+        content: this._serializeTabs(),
+        tabFonts: this._serializeTabFonts()
       });
       this._lastSavedAt = Date.now();
       // Also save session state on each auto-save
@@ -1575,7 +1674,8 @@ const Editor = {
       // Try to update the document to verify it still exists
       await API.updateDocument(state.documentId, {
         title: state.title,
-        content: state.content
+        content: state.content,
+        ...(Array.isArray(state.tabFonts) ? { tabFonts: state.tabFonts } : {})
       });
 
       // Restore session state
@@ -1592,7 +1692,7 @@ const Editor = {
       // Show editor
       this.container.classList.add('active');
       this.titleInput.value = state.title;
-      this._initTabs(state.content);
+      this._initTabs(state.content, state.tabFonts, state.activeTabIdx);
       this.textarea.contentEditable = 'true';
       this.textarea.focus();
       this.active = true;
@@ -1670,6 +1770,10 @@ const Editor = {
 
   async completeSession(timerExpired) {
     if (!this.active || this.abandoned) return;
+    if (this._guestTrial) {
+      if (!this._finishGuestTrial() && timerExpired) clearInterval(this.timerInterval);
+      return;
+    }
     // Guard re-entrancy: the 100ms timer keeps firing updateTimer (which calls
     // completeSession) while we await the title prompt — without this, an expired
     // session resumed on page load awards XP many times over.
@@ -1763,6 +1867,7 @@ const Editor = {
         earlyComplete: !!this._earlyComplete,
         title: this.titleInput.value,
         content: this._serializeTabs(),
+        tabFonts: this._serializeTabFonts(),
         activeWritingSeconds: Math.round(this._activeWritingSeconds)
       });
     } catch {
@@ -1811,6 +1916,25 @@ const Editor = {
     SessionFeedback.show(result.document?.id);
     // Show admin-awarded PRO congrats after session wraps up
     setTimeout(() => App.checkPendingProCongrats(), 1200);
+  },
+
+  _finishGuestTrial() {
+    if (this._guestCompleting) return false;
+    this._guestCompleting = true;
+    try {
+      if (!this._saveSessionState()) return false;
+      const trial = JSON.parse(localStorage.getItem('iwrite_guest_trial') || '{}');
+      trial.readyToClaim = true;
+      localStorage.setItem('iwrite_guest_trial', JSON.stringify(trial));
+      this.cleanup();
+      window.location.href = '/register?guest=save';
+      return true;
+    } catch {
+      App.toast('Could not save the draft on this device. Copy your writing before leaving.', 'error');
+      return false;
+    } finally {
+      this._guestCompleting = false;
+    }
   },
 
   showComplete(words, duration, xp, user) {
@@ -1899,12 +2023,16 @@ const Editor = {
   async saveEdits() {
     if (!this.documentId) return;
     try {
+      const content = this._serializeTabs();
+      const tabFonts = this._serializeTabFonts();
       await API.updateDocument(this.documentId, {
         title: this.titleInput.value,
-        content: this.textarea.innerHTML
+        content,
+        tabFonts
       });
       this.isDirty = false;
-      this.originalContent = this.textarea.innerHTML;
+      this.originalContent = content;
+      this.originalTabFonts = tabFonts.slice();
       this.originalTitle = this.titleInput.value;
       this.exitEditMode();
       App.toast('Document saved', 'success');
@@ -1917,7 +2045,7 @@ const Editor = {
       const idx = App.documents.findIndex(d => d.id === this.documentId);
       if (idx !== -1) {
         App.documents[idx].title = this.titleInput.value;
-        App.documents[idx].wordCount = this.getWordCount();
+        App.documents[idx].wordCount = this._totalWordCount();
         App.documents[idx].updatedAt = new Date().toISOString();
       }
     } catch {
@@ -2127,14 +2255,23 @@ const Editor = {
   },
 
   // --- Font switcher ---
-  _fontClasses: ['font-serif', 'font-mono', 'font-georgia', 'font-garamond', 'font-courier', 'font-dyslexic'],
-  setFont(font) {
+  _fontClasses: ['font-serif', 'font-mono', 'font-georgia', 'font-garamond', 'font-courier', 'font-dyslexic', 'font-fraunces', 'font-palatino', 'font-nunito', 'font-instrument', 'font-grotesk'],
+  _validFont(font) { return font === 'sans' || this._fontClasses.includes('font-' + font); },
+  _defaultFont() {
+    const saved = localStorage.getItem('iwrite_editor_font') || 'sans';
+    return this._validFont(saved) ? saved : 'sans';
+  },
+  setFont(font, { persistDefault = true, markDirty = true } = {}) {
+    if (!this._validFont(font)) font = 'sans';
     this._currentFont = font;
     this._fontClasses.forEach(c => this.textarea.classList.remove(c));
     if (font !== 'sans') this.textarea.classList.add('font-' + font);
     const sel = document.getElementById('fmt-font-select');
     if (sel) sel.value = font;
-    localStorage.setItem('iwrite_editor_font', font);
+    if (this._tabs?.[this._activeTabIdx]) this._tabs[this._activeTabIdx].font = font;
+    if (persistDefault) localStorage.setItem('iwrite_editor_font', font);
+    if (markDirty && this.isEditing) this.isDirty = true;
+    if (markDirty && this.active) this._saveSessionState();
   },
 
   // --- Writing preferences: focus mode, typewriter sounds, smart punctuation ---
@@ -2429,8 +2566,15 @@ const Editor = {
       if (!audio) {
         audio = new Audio();
         audio.preload = 'metadata';
-        audio.loop = true;
+        audio.loop = trackKey !== 'hz40';
         audio.src = this._audioSources[trackKey];
+        if (trackKey === 'hz40') {
+          audio.onended = () => {
+            if (this._audioElement !== audio || this._activeAudioKey !== 'hz40') return;
+            audio.currentTime = 35;
+            audio.play().catch(() => {});
+          };
+        }
         this._audioPool.set(trackKey, audio);
       }
       // Fetch ahead only for the hovered/focused track, not every long recording.
@@ -2451,6 +2595,7 @@ const Editor = {
       return;
     }
     if (this._activeAudioKey !== key) this.stopAudio();
+    if (key === 'hz40' && next.currentTime < 35) next.currentTime = 35;
     const request = ++this._audioRequest;
     const track = document.querySelector(`.audio-track[data-audio="${key}"]`);
     next.volume = Number(track?.querySelector('.audio-track-vol')?.value ?? 50) / 100;
@@ -2665,6 +2810,8 @@ const Editor = {
 
   _updateTrackUI() {
     this._updateYTUI();
+    const shortcut = document.getElementById('editor-playing-sound');
+    if (shortcut) shortcut.hidden = !this._audioPlaying;
     document.querySelectorAll('.audio-track').forEach(track => {
       const key = track.dataset.audio;
       const btn = track.querySelector('.audio-play-btn');
@@ -2745,6 +2892,7 @@ const Editor = {
   },
 
   cleanup() {
+    this._stopTabAlarm();
     App._closeSessionPopovers?.();
     this.active = false;
     this._completing = false;
@@ -2759,7 +2907,7 @@ const Editor = {
     clearInterval(this.sessionSaveInterval);
     clearInterval(this._heartbeatInterval);
     if (this._duelPollInterval) clearInterval(this._duelPollInterval);
-    this._clearSessionState();
+    if (!this._guestTrial) this._clearSessionState();
     if (typeof App !== 'undefined' && typeof App._closeResearch === 'function') {
       try { App._closeResearch(); } catch {}
     }
@@ -2773,6 +2921,7 @@ const Editor = {
     this.textarea.style.color = '';
     this.textarea.style.opacity = '1';
     this.textarea.removeEventListener('input', this.onInput);
+    if (this._guestTitleSave) { this.titleInput.removeEventListener('input', this._guestTitleSave); this._guestTitleSave = null; }
     this.textarea.removeEventListener('keydown', this.onKeydown);
     this.textarea.removeEventListener('paste', this.onPaste);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
@@ -2812,6 +2961,10 @@ const Editor = {
   },
 
   async abort() {
+    if (this._guestTrial) {
+      this._finishGuestTrial();
+      return;
+    }
     // Active writing session — back arrow always abandons without saving
     if (this.active) {
       const ok = await App.showConfirm('Are you sure? Leaving will discard your writing — it won\'t be saved.');
@@ -2835,7 +2988,7 @@ const Editor = {
     if (this.isEditing && this.isDirty) {
       const ok = await App.showConfirm('Are you sure? New edits will not be saved.');
       if (ok) {
-        this.textarea.innerHTML = this.originalContent;
+        this._initTabs(this.originalContent, this.originalTabFonts);
         this.titleInput.value = this.originalTitle;
         this.exitEditMode();
         this.container.classList.remove('active'); document.body.classList.remove('editor-active');

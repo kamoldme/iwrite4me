@@ -3,6 +3,9 @@ const Stripe = require('stripe');
 const { findOne, findMany, updateOne } = require('../utils/storage');
 const { authenticate } = require('../middleware/auth');
 const { logAction } = require('../utils/logger');
+const { applyStripeRenewal } = require('../services/stripeRenewal');
+const { applyStripePaymentFailure } = require('../services/stripePaymentFailure');
+const { checkoutGrant } = require('../services/stripeCheckout');
 
 const router = express.Router();
 let stripeClient = null;
@@ -170,19 +173,17 @@ router.get('/verify-session', authenticate, async (req, res) => {
       expand: ['subscription']
     });
 
-    if (session.payment_status !== 'paid' && !session.subscription?.trial_end) {
-      return res.json({ success: false, status: session.payment_status });
-    }
-
     const userId = session.metadata?.userId;
     if (!userId || userId !== req.user.id) {
       return res.status(403).json({ error: 'Session does not belong to this user' });
     }
-
     const user = await findOne('users.json', u => u.id === userId);
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    const subscription = typeof session.subscription === 'object'
+      ? session.subscription
+      : (session.subscription ? await stripe.subscriptions.retrieve(session.subscription) : null);
+    const grant = checkoutGrant(session, subscription);
+    if (!grant) return res.json({ success: false, status: session.payment_status });
 
     // Idempotency: if already processed, skip
     const subscriptionId = typeof session.subscription === 'string'
@@ -196,11 +197,7 @@ router.get('/verify-session', authenticate, async (req, res) => {
     // Apply the subscription
     const duration = session.metadata?.duration || '1m';
     const now = new Date();
-    const subscription = typeof session.subscription === 'object'
-      ? session.subscription
-      : await stripe.subscriptions.retrieve(session.subscription);
-
-    const isTrial = subscription.trial_end && subscription.trial_end > Math.floor(Date.now() / 1000);
+    const isTrial = grant.isTrial;
     const expiresAt = isTrial
       ? new Date(subscription.trial_end * 1000).toISOString()
       : new Date(now.getTime() + DURATION_DAYS[duration] * 86400000).toISOString();
@@ -458,7 +455,8 @@ async function stripeWebhookHandler(req, res) {
 
   try {
     switch (event.type) {
-      case 'checkout.session.completed': {
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded': {
         const session = event.data.object;
         const userId = session.metadata?.userId;
         if (!userId) {
@@ -482,7 +480,12 @@ async function stripeWebhookHandler(req, res) {
 
         // Retrieve subscription to check trial status
         const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-        const isTrial = subscription.trial_end && subscription.trial_end > Math.floor(Date.now() / 1000);
+        const grant = checkoutGrant(session, subscription);
+        if (!grant) {
+          console.warn(`Webhook: checkout not eligible for access (status ${session.payment_status}, subscription ${subscription.status})`);
+          break;
+        }
+        const isTrial = grant.isTrial;
         const duration = session.metadata?.duration || '1m';
         const now = new Date();
         const expiresAt = isTrial
@@ -545,42 +548,24 @@ async function stripeWebhookHandler(req, res) {
             break;
           }
 
-          // Confirm the subscription is still active in Stripe before treating
-          // this as a paid renewal (defends against replayed/late webhooks).
-          let stripeStatus = null;
-          try {
-            const sub = await stripe.subscriptions.retrieve(subscriptionId);
-            stripeStatus = sub.status;
-          } catch (err) {
-            console.warn(`Webhook: could not retrieve subscription ${subscriptionId}:`, err.message);
-            break;
-          }
-          if (stripeStatus !== 'active' && stripeStatus !== 'trialing') {
-            console.warn(`Webhook: invoice.paid but subscription ${subscriptionId} status is ${stripeStatus}; skipping renewal`);
+          // Retry transient Stripe failures instead of acknowledging an unprocessed renewal.
+          const sub = await stripe.subscriptions.retrieve(subscriptionId);
+          if (sub.status !== 'active' && sub.status !== 'trialing') {
+            console.warn(`Webhook: invoice.paid but subscription ${subscriptionId} status is ${sub.status}; skipping renewal`);
             break;
           }
 
-          const duration = user.planDuration || '1m';
-          const now = new Date();
-          const currentExpiry = user.planExpiresAt ? new Date(user.planExpiresAt) : now;
-          const base = currentExpiry > now ? currentExpiry : now;
-          const newExpiresAt = new Date(base.getTime() + DURATION_DAYS[duration] * 86400000).toISOString();
-
-          await updateOne('users.json', u => u.id === user.id, {
-            planExpiresAt: newExpiresAt,
-            planPaymentFailed: false,
-            planPaymentAttempts: 0,
-            planSource: 'stripe',
-            trialEndingSoon: false,
-            trialEndingAt: null
-          });
-
+          // Serialize by user and record the invoice in the same transaction as the
+          // expiry update, so Stripe redeliveries cannot extend the plan twice.
+          const renewal = await applyStripeRenewal(invoice.id, subscriptionId);
+          if (renewal.status !== 'applied') break;
           logAction('stripe_subscription_renewed', {
-            duration,
-            subscriptionId
-          }, user.id);
+            duration: renewal.duration,
+            subscriptionId,
+            invoiceId: invoice.id
+          }, renewal.user.id);
+          try { require('../telegram').notifyStripeRenewal(renewal.user, { duration: renewal.duration, expiresAt: renewal.expiresAt }); } catch {}
 
-          try { require('../telegram').notifyStripeRenewal(user, { duration, expiresAt: newExpiresAt }); } catch {}
         }
 
         break;
@@ -634,27 +619,23 @@ async function stripeWebhookHandler(req, res) {
         const user = await findOne('users.json', u => u.stripeSubscriptionId === subscriptionId);
 
         if (user) {
-          const attempts = (user.planPaymentAttempts || 0) + 1;
-          await updateOne('users.json', u => u.id === user.id, {
-            planPaymentFailed: true,
-            planPaymentAttempts: attempts
-          });
+          const failure = await applyStripePaymentFailure(event.id, invoice, subscriptionId);
+          if (failure.status === 'skipped') break;
+          if (failure.status === 'applied') {
+            logAction('stripe_payment_failed', {
+              subscriptionId,
+              attemptCount: invoice.attempt_count,
+              ourAttempts: failure.attempts
+            }, user.id);
+            try { require('../telegram').notifyStripeFailed(user); } catch {}
+          }
 
-          logAction('stripe_payment_failed', {
-            subscriptionId,
-            attemptCount: invoice.attempt_count,
-            ourAttempts: attempts
-          }, user.id);
-
-          try { require('../telegram').notifyStripeFailed(user); } catch {}
-
-          // After 2nd failure, cancel subscription → user goes free
-          if (attempts >= 2) {
-            try {
-              await stripe.subscriptions.cancel(subscriptionId);
+          // A retry must also retry a failed cancellation without counting the
+          // same failure twice. Stripe cancellation is safe to request again.
+          if (failure.attempts >= 2) {
+            await stripe.subscriptions.cancel(subscriptionId);
+            if (failure.status === 'applied') {
               logAction('stripe_subscription_auto_cancelled', { subscriptionId, reason: 'payment_failed_twice' }, user.id);
-            } catch (err) {
-              console.error('Auto-cancel failed:', err);
             }
           }
         }
@@ -692,11 +673,12 @@ async function stripeWebhookHandler(req, res) {
         console.log(`Unhandled Stripe event: ${event.type}`);
     }
   } catch (err) {
-    // Log internal errors but return 200 to Stripe to prevent infinite retries
     console.error(`Webhook handler error for ${event.type}:`, err);
+    // Payment processing is idempotent; retry if a transient failure prevented it.
+    if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed' || event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') return res.status(500).json({ error: 'Renewal processing failed' });
   }
 
-  // Always return 200 to Stripe (except for signature failures handled above)
+  // Acknowledge events processed or deliberately skipped above.
   res.json({ received: true });
 }
 

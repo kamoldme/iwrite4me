@@ -52,7 +52,7 @@ const App = {
   _foldersCacheLoaded: false,
   _docsCacheDirty: true,
   _docsPage: 1,
-  _docsPerPage: 10,
+  _docsPerPage: 9,
   _searchQuery: '',
   sessionDuration: 15,
   sessionMode: 'normal',
@@ -84,6 +84,10 @@ const App = {
   async init() {
     // Check for token in URL (from Google OAuth redirect)
     const params = new URLSearchParams(window.location.search);
+    if (params.get('guest') === '1') {
+      await this.startGuestTrial();
+      return;
+    }
     const urlToken = params.get('token');
     if (urlToken) {
       API.setToken(urlToken);
@@ -185,61 +189,94 @@ const App = {
     }).catch(() => {});
   },
 
+  async startGuestTrial() {
+    // The existing app is desktop-only. Do not consume the weekly preview on
+    // a screen where the app's mobile gate prevents the writer from using it.
+    if (window.matchMedia('(max-width: 768px)').matches) return;
+    let trial;
+    try {
+      trial = JSON.parse(localStorage.getItem('iwrite_guest_trial') || 'null');
+      if (!trial) {
+        // Verify storage before consuming the visitor's weekly allowance.
+        localStorage.setItem('iwrite_guest_storage_check', '1');
+        localStorage.removeItem('iwrite_guest_storage_check');
+        trial = await API.request('/guest-trial/start', { method: 'POST', body: '{}' });
+        localStorage.setItem('iwrite_guest_trial', JSON.stringify(trial));
+      }
+    } catch (error) {
+      alert(error.message || 'The preview could not start. Please enable browser storage and try again.');
+      window.location.href = '/';
+      return;
+    }
+    this.user = { name: 'Guest', plan: 'premium', earlyCompletes: 0 };
+    document.getElementById('auth-view').style.display = 'none';
+    document.getElementById('app-view').style.display = 'block';
+    document.documentElement.classList.remove('app-loading');
+    this.bindAppEvents();
+    document.getElementById('tools-research-row').style.display = 'none';
+    document.getElementById('editor-research-btn').style.display = 'none';
+    const focusBadge = document.querySelector('#tools-focus-row .menu-row-badge');
+    if (focusBadge) focusBadge.style.display = 'none';
+    document.getElementById('editor-title').value = trial.title || '';
+    document.getElementById('editor-save-btn').textContent = 'Save your writing';
+    await Editor.start(30, 'normal', { guestTrial: trial });
+  },
+
+  async claimGuestTrial() {
+    let trial;
+    try { trial = JSON.parse(localStorage.getItem('iwrite_guest_trial') || 'null'); } catch { return; }
+    if (!trial?.token || !trial.readyToClaim) return;
+    try {
+      await API.request('/guest-trial/claim', {
+        method: 'POST',
+        body: JSON.stringify({ token: trial.token, title: trial.title || '', content: trial.content || '', tabFonts: trial.tabFonts || [] })
+      });
+      localStorage.removeItem('iwrite_guest_trial');
+      this._docsCacheDirty = true;
+      this.toast('Your writing was saved to your account.', 'success');
+      try {
+        this.user = await API.getMe();
+        this.updateUserUI();
+        await this.loadDocuments(true);
+        await this.loadDashboard();
+      } catch { console.warn('Draft saved; dashboard refresh will retry later.'); }
+    } catch (error) {
+      // Keep the only local copy and offer an explicit retry on the next visit.
+      this.toast('Your draft is still on this device; we could not save it yet. Refresh to retry.', 'error');
+      const backup = document.createElement('button');
+      backup.className = 'btn btn-ghost btn-small';
+      backup.textContent = 'Copy your unsaved draft';
+      backup.addEventListener('click', () => this.copyGuestDraft());
+      document.querySelector('#view-dashboard')?.prepend(backup);
+    }
+  },
+
+  async copyGuestDraft() {
+    try {
+      const trial = JSON.parse(localStorage.getItem('iwrite_guest_trial') || '{}');
+      const text = new DOMParser().parseFromString(trial.content || '', 'text/html').body.textContent;
+      await navigator.clipboard.writeText(text);
+      alert('Your draft was copied.');
+    } catch { alert('Could not copy the draft. Please enable clipboard access and try again.'); }
+  },
+
   showAuth() {
     document.getElementById('auth-view').style.display = 'flex';
     document.documentElement.classList.remove('app-loading');
     document.getElementById('app-view').style.display = 'none';
     this.bindAuthEvents();
-    this.initAuthCarousel();
     this.initGoogleSignIn();
-    Monsters.init();
-  },
-
-  initAuthCarousel() {
-    const panel = document.querySelector('.auth-visual-panel');
-    const slides = Array.from(document.querySelectorAll('.auth-visual-slide'));
-    const dots = Array.from(document.querySelectorAll('.auth-visual-dots [data-auth-slide]'));
-    const bgLayers = Array.from(document.querySelectorAll('.auth-visual-bg-layer'));
-    if (!panel || !slides.length) return;
-
-    const setSlide = (index) => {
-      const next = ((index % slides.length) + slides.length) % slides.length;
-      const current = Number(panel.dataset.authSlide || 0);
-      slides.forEach((slide, i) => slide.classList.toggle('active', i === next));
-      dots.forEach((dot, i) => dot.classList.toggle('active', i === next));
-      bgLayers.forEach((layer, i) => {
-        layer.classList.toggle('active', i === next);
-        if (i === current && i !== next) {
-          layer.classList.add('leaving');
-          window.setTimeout(() => layer.classList.remove('leaving'), 560);
-        } else if (i !== next) {
-          layer.classList.remove('leaving');
-        }
-      });
-      panel.dataset.authSlide = String(next);
-    };
-
-    if (!this._authCarouselBound) {
-      this._authCarouselBound = true;
-      dots.forEach(dot => {
-        dot.addEventListener('click', () => {
-          const index = Number(dot.dataset.authSlide || 0);
-          setSlide(index);
-          if (this._authCarouselTimer) clearInterval(this._authCarouselTimer);
-          this._authCarouselTimer = setInterval(() => {
-            const current = Number(panel.dataset.authSlide || 0);
-            setSlide(current + 1);
-          }, 4800);
-        });
-      });
-    }
-
-    setSlide(Number(panel.dataset.authSlide || 0));
-    if (!this._authCarouselTimer) {
-      this._authCarouselTimer = setInterval(() => {
-        const current = Number(panel.dataset.authSlide || 0);
-        setSlide(current + 1);
-      }, 4800);
+    if (localStorage.getItem('iwrite_guest_trial')) {
+      const notice = document.createElement('p');
+      notice.className = 'auth-sub';
+      notice.textContent = 'Your writing is kept on this device. Register or sign in to save it to your account.';
+      document.querySelector('.auth-card')?.prepend(notice);
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'btn btn-ghost btn-small';
+      copy.textContent = 'Copy draft';
+      copy.addEventListener('click', () => this.copyGuestDraft());
+      notice.after(copy);
     }
   },
 
@@ -269,14 +306,16 @@ const App = {
       // Try One Tap auto-sign-in first (silent for returning users)
       window.google.accounts.id.prompt();
 
+      const googleButtonWidth = Math.min(360, Math.max(200, Math.floor(document.querySelector('.auth-card')?.getBoundingClientRect().width || 320)));
       document.querySelectorAll('.google-signin-btn').forEach(button => {
         button.innerHTML = '';
         window.google.accounts.id.renderButton(button, {
           type: 'standard',
           theme: 'outline',
           size: 'large',
-          shape: 'rectangular',
-          width: 320
+          shape: 'pill',
+          text: 'continue_with',
+          width: googleButtonWidth
         });
       });
     } catch (err) {
@@ -412,6 +451,7 @@ const App = {
     this.bindAppEvents();
     this.startNotifPolling();
     this._applyProLocks();
+    this.claimGuestTrial();
   },
 
   // Tab focus reporting — server tracks "On Tab" separately from "Online".
@@ -1543,6 +1583,7 @@ const App = {
 
     // Editor toolbar: audio dropdown — stop propagation inside so it stays open
     const audioBtn = document.getElementById('editor-audio-btn');
+    const playingSoundBtn = document.getElementById('editor-playing-sound');
     const audioDrop = document.getElementById('editor-audio-dropdown');
     // Move dropdown to <body> so it escapes .editor-container's stacking context
     // (.editor-container is position:fixed z-index:2000, which caps everything inside
@@ -1550,19 +1591,23 @@ const App = {
     if (audioDrop.parentElement !== document.body) {
       document.body.appendChild(audioDrop);
     }
-    audioBtn.addEventListener('click', (e) => {
+    const toggleAudioDropdown = (e) => {
       e.stopPropagation();
       const willOpen = audioDrop.style.display === 'none';
       if (willOpen) {
         Editor.warmAudio();
         const focusDD = document.getElementById('editor-focus-dropdown');
         if (focusDD) focusDD.style.display = 'none';
-        const r = document.getElementById('editor-tools-btn').getBoundingClientRect();
+        const anchor = e.currentTarget === playingSoundBtn ? playingSoundBtn : document.getElementById('editor-tools-btn');
+        const r = anchor.getBoundingClientRect();
         audioDrop.style.top = (r.bottom + 6) + 'px';
         audioDrop.style.right = (window.innerWidth - r.right) + 'px';
       }
       audioDrop.style.display = willOpen ? 'block' : 'none';
-    });
+      playingSoundBtn?.setAttribute('aria-expanded', String(willOpen));
+    };
+    audioBtn.addEventListener('click', toggleAudioDropdown);
+    playingSoundBtn?.addEventListener('click', toggleAudioDropdown);
     audioDrop.addEventListener('click', (e) => {
       e.stopPropagation(); // Don't close when clicking inside the dropdown
     });
@@ -1570,6 +1615,7 @@ const App = {
     // Close audio + focus dropdowns when clicking elsewhere
     document.addEventListener('click', () => {
       audioDrop.style.display = 'none';
+      playingSoundBtn?.setAttribute('aria-expanded', 'false');
       const fd = document.getElementById('editor-focus-dropdown');
       if (fd) fd.style.display = 'none';
     });
@@ -1593,6 +1639,8 @@ const App = {
         const commentBtn = document.getElementById('editor-comment-history-btn');
         const commentRow = document.getElementById('tools-comment-history-row');
         if (commentBtn && commentRow) commentRow.style.display = commentBtn.style.display === 'none' ? 'none' : 'flex';
+        const replayRow = document.getElementById('tools-replay-tour-row');
+        replayRow.style.display = SessionTour.canReplay() ? 'flex' : 'none';
         this._syncToolsToggles();
       };
       toolsBtn.addEventListener('click', (e) => {
@@ -1625,6 +1673,12 @@ const App = {
       forward('tools-audio-row', 'editor-audio-btn');
       forward('tools-fullscreen-row', 'editor-fullscreen-btn');
       forward('tools-comment-history-row', 'editor-comment-history-btn');
+      document.getElementById('tools-replay-tour-row').addEventListener('click', event => {
+        event.stopPropagation();
+        if (!SessionTour.canReplay()) return;
+        toolsMenu.style.display = 'none';
+        SessionTour.show();
+      });
 
       // Theme/Focus/Formatting rows carry an on/off toggle switch — synced
       // whenever the menu opens (syncToolsMenu) and whenever their state
@@ -1702,7 +1756,7 @@ const App = {
       if (Editor.active) setChromeHidden(false);
     });
     setInterval(() => {
-      if (!Editor.active) return;
+      if (!Editor.active || document.body.classList.contains('aristotle-tour-open')) return;
       const menuOpen = document.getElementById('editor-tools-menu').style.display !== 'none';
       const addTimeOpen = document.getElementById('add-time-confirm').style.display !== 'none';
       const focusOpen = document.getElementById('editor-focus-dropdown').style.display !== 'none';
@@ -2103,18 +2157,22 @@ const App = {
     }
 
     const greetingEl = document.getElementById('greeting-text');
-    if (greetingEl) greetingEl.innerHTML = `Think for yourself.<br>Write for <em>yourself.</em>`;
+    if (greetingEl) {
+      const hour = new Date().getHours();
+      const part = hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+      const firstName = String(this.user.name || '').trim().split(/\s+/)[0];
+      greetingEl.textContent = firstName ? `${part}, ${firstName}.` : `${part}.`;
+    }
 
     const kickerEl = document.getElementById('hero-kicker');
     if (kickerEl) {
-      const todayKey = new Date().toISOString().slice(0, 10);
+      const todayKey = new Date().toDateString();
       let wordsToday = 0;
       (this.documents || []).forEach(d => {
         if (!d.updatedAt || !d.wordCount || d.deletedBySystem) return;
-        if (new Date(d.updatedAt).toISOString().slice(0, 10) === todayKey) wordsToday += d.wordCount;
+        if (new Date(d.updatedAt).toDateString() === todayKey) wordsToday += d.wordCount;
       });
-      const hoursLeft = Math.max(1, 24 - new Date().getHours());
-      kickerEl.textContent = `${wordsToday.toLocaleString()} words today · ${hoursLeft}h left`;
+      kickerEl.textContent = `${wordsToday.toLocaleString()} words today.`;
     }
   },
 
@@ -2962,17 +3020,15 @@ const App = {
     try {
       const doc = await API.request(`/documents/${id}`);
       document.getElementById('editor-title').value = doc.title;
-      document.getElementById('editor-textarea').innerHTML = doc.content || '';
       Editor.documentId = id;
       Editor.active = false;
       Editor.isEditing = false;
       Editor.originalContent = doc.content || '';
+      Editor.originalTabFonts = Array.isArray(doc.tabFonts) ? doc.tabFonts.slice() : null;
       Editor.originalTitle = doc.title;
-      // Viewing a saved doc isn't a live session — show it as one tab rather
-      // than carrying over stale tab state from whatever was open before.
-      Editor._tabs = [{ name: doc.title || 'Draft', html: doc.content || '' }];
-      Editor._activeTabIdx = 0;
-      Editor._renderTabsList();
+      // Restore saved tabs and their own presentation preferences.
+      Editor._initTabs(doc.content || '', doc.tabFonts);
+      if (Editor._tabs.length === 1) { Editor._tabs[0].name = doc.title || 'Draft'; Editor._renderTabsList(); }
 
       document.getElementById('editor-container').classList.add('active');
       document.getElementById('editor-timer').textContent = '';
@@ -3142,7 +3198,7 @@ const App = {
     if (bottomBar) bottomBar.style.display = mode ? '' : 'none';
     const startBtn = document.getElementById('modal-start');
     if (startBtn) {
-      startBtn.textContent = mode === 'duel' ? 'Find opponent' : 'START WRITING';
+      startBtn.textContent = mode === 'duel' ? 'Find opponent' : 'Start writing';
       startBtn.classList.toggle('btn-danger-solid', mode === 'dangerous');
     }
     this._renderSessionQuota(this._sessionQuota);
@@ -3803,7 +3859,7 @@ const App = {
   },
 
   _sessionStartLabel() {
-    return this.sessionMode === 'duel' ? 'Find opponent' : 'START WRITING';
+    return this.sessionMode === 'duel' ? 'Find opponent' : 'Start writing';
   },
 
   _renderSessionQuota(quota) {
@@ -3830,7 +3886,7 @@ const App = {
         : `${quota.remaining} of 3 free sessions left today`;
       reset.textContent = this._sessionResetLabel(quota.resetAt);
     }
-    start.textContent = quota.plan === 'free' && quota.remaining === 0 ? 'START WRITING' : this._sessionStartLabel();
+    start.textContent = quota.plan === 'free' && quota.remaining === 0 ? 'Start writing' : this._sessionStartLabel();
   },
 
   async refreshSessionQuota() {
@@ -3924,7 +3980,8 @@ const App = {
     this._confirmDocName('Untitled');
   },
 
-  _confirmDocName(name) {
+  async _confirmDocName(name) {
+    if (this._startingSession) return;
     const titleInput = document.getElementById('editor-title');
     titleInput.value = (!name || name === 'Untitled') ? '' : name;
     titleInput.placeholder = 'Write a title...';
@@ -3938,13 +3995,23 @@ const App = {
     let tabGracePeriod = 10;
     const graceInput = document.getElementById('tab-grace-input');
     if (graceInput) tabGracePeriod = Math.max(5, Math.min(300, parseInt(graceInput.value) || 10));
-    Editor.start(this.sessionDuration, this.sessionMode, {
+    const duration = this.sessionDuration;
+    const mode = this.sessionMode;
+    const user = this.user;
+    const options = {
       topic: this._pendingTopic || '',
       targetWords: this._pendingTargetWords || 0,
       dangerThreshold,
       tabGracePeriod,
-      dangerVariant: this.sessionMode === 'dangerous' ? (this.sessionDangerVariant || 'classic') : null
-    });
+      dangerVariant: mode === 'dangerous' ? (this.sessionDangerVariant || 'classic') : null
+    };
+    this._startingSession = true;
+    try {
+      if (mode === 'normal') await SessionTour.maybeShow(user, duration);
+      if (this.user?.id === user?.id) await Editor.start(duration, mode, options);
+    } finally {
+      this._startingSession = false;
+    }
   },
 
   showSessionFailed(reason) {
@@ -4590,7 +4657,7 @@ const App = {
           <div class="lb-row-writer">
             <div class="lb-row-avatar">${entry.name.charAt(0).toUpperCase()}</div>
             <div class="lb-row-writer-info">
-              <div class="lb-row-name">${nameCell}${isMe ? ' <span class="lb-you">YOU</span>' : ''}${entry.plan === 'premium' ? ' <span class="lb-pro-badge">PRO</span>' : ''}</div>
+              <div class="lb-row-name">${nameCell}${entry.plan === 'premium' ? ' <span class="lb-pro-badge">PRO</span>' : ''}${isMe ? ' <span class="lb-you">YOU</span>' : ''}</div>
               <div class="lb-row-level">Level ${this.calcXPLevel(entry.xp || 0).level}</div>
             </div>
           </div>
@@ -4611,7 +4678,13 @@ const App = {
     const noteEl = document.getElementById('lb-your-note');
     if (rankEl) rankEl.textContent = overall?.rank ? `#${overall.rank}` : '—';
     if (ofEl) ofEl.textContent = overall?.rank ? `of ${(overall.total || total).toLocaleString()}` : '';
-    if (noteEl) noteEl.textContent = overall?.rank ? `Top ${Math.max(1, Math.ceil(overall.rank / Math.max(1, overall.total || total) * 100))}% of writers` : 'Complete a session to get ranked.';
+    if (noteEl) {
+      const field = Math.max(1, overall?.total || total || 0);
+      const pct = overall?.rank ? Math.max(1, Math.ceil(overall.rank / field * 100)) : null;
+      noteEl.textContent = !overall?.rank ? 'Complete a session to get ranked.'
+        : field < 10 ? `${field} writer${field === 1 ? '' : 's'} ranked so far`
+        : pct <= 50 ? `Top ${pct}% of writers` : `Ahead of ${100 - pct}% of writers`;
+    }
 
     const breakdownRow = (label, item, fmt) => `<div class="lb-rail-row"><span>${label}</span><span class="lb-rail-row-value">${item?.rank ? '#' + item.rank + ' · ' + fmt(item) : '—'}</span></div>`;
     const breakdownEl = document.getElementById('lb-rail-breakdown');
@@ -5622,8 +5695,8 @@ const App = {
   },
 
   _htmlToPlainText(html) {
-    const div = document.createElement('div');
-    div.innerHTML = html || '';
+    // DOMParser documents are inert: no scripts run and no images load.
+    const div = new DOMParser().parseFromString(html || '', 'text/html').body;
     div.querySelectorAll('br').forEach(br => br.replaceWith(document.createTextNode('\n')));
     div.querySelectorAll('div,p,h1,h2,h3,h4,h5,h6,li,blockquote').forEach(el => el.appendChild(document.createTextNode('\n')));
     return (div.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
@@ -5631,8 +5704,7 @@ const App = {
 
   // Lightweight HTML → Markdown for the contenteditable editor / story content.
   _htmlToMarkdown(html) {
-    const container = document.createElement('div');
-    container.innerHTML = html || '';
+    const container = new DOMParser().parseFromString(html || '', 'text/html').body;
     const walk = (node) => {
       let out = '';
       node.childNodes.forEach(child => {
@@ -5780,7 +5852,7 @@ const App = {
       .map(id => document.getElementById(id))
       .filter(Boolean);
     const pwBtn = document.getElementById('change-password-btn');
-    const isGoogleAccount = this.user.provider === 'google';
+    const isGoogleAccount = Boolean(this.user.googleId && !this.user.hasPassword);
     if (pwSection) pwSection.style.display = '';
     if (pwCopy) {
       pwCopy.textContent = isGoogleAccount
@@ -5900,7 +5972,7 @@ const App = {
         </div>
         ${data.referredUsers.length ? `
           <div style="margin-top:12px;font-size:12px;color:var(--text-muted)">
-            ${data.referredUsers.map(u => `<span style="margin-right:8px">✓ ${u.name}</span>`).join('')}
+            ${data.referredUsers.map(u => `<span style="margin-right:8px">✓ ${this.escapeHtml(u.name)}</span>`).join('')}
           </div>
         ` : ''}
       `;
@@ -6076,8 +6148,8 @@ const App = {
       actionsEl.innerHTML = `<button class="btn btn-ghost btn-small" onclick="App.switchView('settings')">Edit Profile</button>`;
     } else if (this.user) {
       const isFollowing = p.isFollowing;
-      actionsEl.innerHTML = `<button class="up-follow-btn ${isFollowing ? 'following' : ''}" id="up-follow-btn" data-userid="${esc(p.id)}" data-following="${isFollowing}" aria-label="${isFollowing ? 'Unfollow' : 'Follow'} ${esc(p.name)}">${isFollowing ? 'Following' : 'Follow'}</button>`;
-      document.getElementById('up-follow-btn').addEventListener('click', (e) => this._toggleFollow(e.target, p));
+      actionsEl.innerHTML = `<button class="up-follow-btn ${isFollowing ? 'following' : ''}" id="up-follow-btn" data-userid="${esc(p.id)}" data-following="${isFollowing}" aria-label="${isFollowing ? 'Unfollow' : 'Follow'} ${esc(p.name)}">${this._followButtonContent(isFollowing)}</button>`;
+      document.getElementById('up-follow-btn').addEventListener('click', (e) => this._toggleFollow(e.currentTarget, p));
     } else {
       actionsEl.innerHTML = `<a href="/app#stories" class="btn btn-primary btn-small">Sign up to follow</a>`;
     }
@@ -6292,6 +6364,11 @@ const App = {
     `;
   },
 
+  _followButtonContent(isFollowing) {
+    if (!isFollowing) return 'Follow';
+    return '<span class="follow-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Following</span><span class="unfollow-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>Unfollow</span>';
+  },
+
   async _toggleFollow(btn, profile) {
     if (btn.disabled) return;
     btn.disabled = true;
@@ -6301,7 +6378,7 @@ const App = {
         await API.request(`/follow/${profile.id}`, { method: 'DELETE' });
         btn.dataset.following = 'false';
         btn.classList.remove('following');
-        btn.textContent = 'Follow';
+        btn.innerHTML = this._followButtonContent(false);
         btn.setAttribute('aria-label', `Follow ${profile.name}`);
         const countEl = document.querySelector('.up-stats strong');
         if (countEl) countEl.textContent = Math.max(0, parseInt(countEl.textContent) - 1);
@@ -6309,7 +6386,7 @@ const App = {
         const res = await API.request(`/follow/${profile.id}`, { method: 'POST' });
         btn.dataset.following = 'true';
         btn.classList.add('following');
-        btn.textContent = 'Following';
+        btn.innerHTML = this._followButtonContent(true);
         btn.setAttribute('aria-label', `Unfollow ${profile.name}`);
         const countEl = document.querySelector('.up-stats strong');
         if (countEl) countEl.textContent = res.followerCount;
@@ -6493,7 +6570,7 @@ const App = {
         <div class="hc-avatar">${avatar}</div>
         <div class="hc-info">
           <div style="display:flex;align-items:center;gap:6px"><strong>${esc(profile.name)}</strong>${profile.plan === 'premium' ? '<span class="pro-nav-badge" style="font-size:8px;padding:1px 4px">PRO</span>' : ''}</div>
-          <div style="color:var(--text-muted);font-size:12px">@${esc(profile.username)}</div>
+          <div class="hc-handle">@${esc(profile.username)}</div>
         </div>
       </div>
       <div class="hc-stats">
@@ -6534,7 +6611,7 @@ const App = {
 
   // Stripe pricing data
   _stripePricing: {
-    '1m': { price: '1.99', period: '/month', label: '1 month', shortLabel: '1 Mo', stripeUzs: 25000, savings: null },
+    '1m': { price: '2.99', period: '/month', label: '1 month', shortLabel: '1 Mo', stripeUzs: 25000, savings: null },
     '3m': { price: '4.99', period: '/3 months', label: '3 months', shortLabel: '3 Mo', stripeUzs: 62000, savings: 'Popular' },
     '6m': { price: '8.99', period: '/6 months', label: '6 months', shortLabel: '6 Mo', stripeUzs: 112000, savings: 'Best value' }
   },
@@ -6570,9 +6647,15 @@ const App = {
     });
   },
 
+  _upgradeSomPriceMarkup(duration) {
+    if (duration === '1m') {
+      return '<span class="uzs-price-offer"><s class="uzs-price-original">35,990</s><strong>~25,000 UZS</strong></span>';
+    }
+    return this._formatSom(this._localPrice(duration));
+  },
+
   _renderUpgradePriceRows() {
     return Object.entries(this._stripePricing).map(([duration, d]) => {
-      const local = this._localPrice(duration);
       return `<button type="button" class="upgrade-price-option${duration === this._selectedDuration ? ' active' : ''}" data-upgrade-duration="${duration}" aria-pressed="${duration === this._selectedDuration}">
         <div class="upgrade-price-option-main">
           <strong>$${d.price}</strong>
@@ -6583,7 +6666,7 @@ const App = {
             ${this._paymentLogo('stripe')}
             ${this._paymentLogo('click')}
           </div>
-          <strong class="upgrade-price-som">${this._formatSom(local)}</strong>
+          <span class="upgrade-price-som">${this._upgradeSomPriceMarkup(duration)}</span>
         </div>
       </button>`;
     }).join('');
@@ -6765,7 +6848,7 @@ const App = {
 
     const comparison = document.querySelector('#upgrade-plan-cards .upgrade-payment-comparison');
     if (comparison) comparison.querySelectorAll('[data-upgrade-duration]').forEach(button => {
-      button.querySelector('.upgrade-price-som').textContent = this._formatSom(this._localPrice(button.dataset.upgradeDuration));
+      button.querySelector('.upgrade-price-som').innerHTML = this._upgradeSomPriceMarkup(button.dataset.upgradeDuration);
     });
     const trialOffer = document.querySelector('.upgrade-trial-offer');
     if (trialOffer) trialOffer.hidden = p.stripe === false;
@@ -7472,12 +7555,15 @@ const App = {
         const fPro = f.plan === 'premium' ? ' <span class="pro-inline-badge">PRO</span>' : '';
         const fHandle = f.username ? ` ${this.profileLink(f.username, null, 'friend-handle')}` : '';
         const initial = this.escapeHtml((f.name || '?').charAt(0).toUpperCase());
+        const avatarPath = typeof f.avatar === 'string' && /^\/uploads\/avatars\/[a-zA-Z0-9._-]+$/.test(f.avatar) ? f.avatar : '';
+        const avatar = avatarPath ? `<img src="${avatarPath}?t=${Number(f.avatarUpdatedAt) || 0}" alt=""><span class="friend-avatar-fallback" hidden>${initial}</span>` : `<span class="friend-avatar-fallback">${initial}</span>`;
+        const presence = f.isOnline ? 'Online' : 'Offline';
         return `
         <div class="friend-row">
           <div class="friend-row-who">
             <div class="friend-row-avatar-wrap">
-              <div class="friend-row-avatar">${initial}</div>
-              <span class="friend-row-dot"></span>
+              <div class="friend-row-avatar">${avatar}</div>
+              <span class="friend-row-dot${f.isOnline ? ' is-online' : ''}" data-presence-id="${f.id}" role="img" aria-label="${presence}" title="${presence}"></span>
             </div>
             <div class="friend-row-name-wrap">
               <div class="friend-row-name">${this.escapeHtml(f.name)}${fPro}${fHandle}</div>
@@ -7501,11 +7587,36 @@ const App = {
       }
 
       container.innerHTML = cards + pager;
+      container.querySelectorAll('.friend-row-avatar img').forEach(img => {
+        img.addEventListener('error', () => { img.hidden = true; img.nextElementSibling.hidden = false; }, { once: true });
+      });
+      if (!this._friendPresenceInterval) {
+        this._friendPresenceInterval = setInterval(() => this._refreshFriendPresence(), 60000);
+      }
       container.querySelectorAll('[data-friend-menu]').forEach(btn => {
         btn.onclick = (e) => { e.stopPropagation(); this.showFriendMenu(btn, btn.dataset.friendMenu, btn.dataset.friendName); };
       });
     } catch {
       container.innerHTML = `<div class="empty-state"><p>Failed to load friends.</p></div>`;
+    }
+  },
+
+  async _refreshFriendPresence() {
+    if (this.currentView !== 'friends' || !API.getToken()) return;
+    try {
+      const { presence } = await API.getFriendPresence();
+      document.querySelectorAll('#friends-list [data-presence-id]').forEach(dot => {
+        const online = presence?.[dot.dataset.presenceId] === true;
+        dot.classList.toggle('is-online', online);
+        dot.setAttribute('aria-label', online ? 'Online' : 'Offline');
+        dot.title = online ? 'Online' : 'Offline';
+      });
+    } catch {
+      document.querySelectorAll('#friends-list [data-presence-id]').forEach(dot => {
+        dot.classList.remove('is-online');
+        dot.setAttribute('aria-label', 'Status unavailable');
+        dot.title = 'Status unavailable';
+      });
     }
   },
 
@@ -8403,8 +8514,8 @@ const App = {
         <div class="pricing-popular">Most Popular</div>
         <div class="pricing-card-header">
           <h3>Pro</h3>
-          <div class="pricing-price"><span class="pricing-currency">$</span>1.99<span class="pricing-period">/mo</span><span class="pricing-original"><span class="pricing-original-dollar">$</span><span class="pricing-original-num">4</span></span></div>
-          <div class="pricing-uzs">~25,000 UZS</div>
+          <div class="pricing-price"><span class="pricing-currency">$</span>2.99<span class="pricing-period">/mo</span><span class="pricing-original"><span class="pricing-original-dollar">$</span><span class="pricing-original-num">4</span></span></div>
+          <div class="pricing-uzs"><span class="uzs-price-offer"><s class="uzs-price-original">35,990</s><strong>~25,000 UZS</strong></span></div>
         </div>
         <ul class="pricing-features">${proList}</ul>
         ${isPro ? `<div class="pricing-current-badge">Current Plan${this.user.planExpiresAt && this.user.planExpiresAt !== 'infinite' ? ' · expires ' + this.formatDateFull(this.user.planExpiresAt) : this.user.planExpiresAt === 'infinite' ? ' · Lifetime' : ''}</div>` : ''}
@@ -8810,7 +8921,7 @@ const App = {
     const delta = before - main.getBoundingClientRect().left;
     if (Math.abs(delta) < 1) return;
     main.style.willChange = 'transform';
-    const motion = this._sidebarMotion = main.animate([{ transform: `translateX(${delta}px)` }, { transform: 'translateX(0)' }], { duration: 220, easing: 'cubic-bezier(.2,0,0,1)' });
+    const motion = this._sidebarMotion = main.animate([{ transform: `translateX(${delta}px)` }, { transform: 'translateX(0)' }], { duration: 200, easing: 'cubic-bezier(.2,0,0,1)' });
     motion.finished.catch(() => {}).finally(() => {
       if (this._sidebarMotion === motion) { this._sidebarMotion = null; main.style.willChange = ''; }
     });
@@ -8838,11 +8949,10 @@ const App = {
       });
       await transition.ready;
       if (token !== this._themeWaveToken) return;
-      // Fade composited snapshots instead of animating a full-screen clip mask.
+      // Fade the new snapshot without repainting a full-screen animated clip.
       const animation = this._themeWaveAnimation = root.animate([
-        { opacity: 0 },
-        { opacity: 1 }
-      ], { duration: 280, easing: 'ease-out', pseudoElement: '::view-transition-new(root)' });
+        { opacity: 0 }, { opacity: 1 }
+      ], { duration: 200, easing: 'ease-out', pseudoElement: '::view-transition-new(root)' });
       await animation.finished.catch(() => {});
       await transition.finished.catch(() => {});
     } catch {

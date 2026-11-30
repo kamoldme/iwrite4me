@@ -1,0 +1,85 @@
+/* The native modal keeps the editor controls visible but unavailable during the tour. */
+#aristotle-tour {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: transparent;
+  color: var(--ui-ink);
+  font: 500 14px/1.5 'Instrument Sans', system-ui, sans-serif;
+}
+#aristotle-tour::backdrop { background: transparent; }
+#aristotle-tour.aristotle-tour-no-target { background: rgb(13 25 18 / .7); }
+.aristotle-tour-no-target .aristotle-tour-spotlight { display: none; }
+.aristotle-tour-spotlight {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid var(--ui-accent);
+  border-radius: 10px;
+  box-shadow: 0 0 0 150vmax rgb(13 25 18 / .7);
+}
+.aristotle-tour-pointer {
+  position: absolute;
+  right: -9px;
+  bottom: -11px;
+  width: 15px;
+  height: 20px;
+  background: var(--ui-accent);
+  clip-path: polygon(8% 0, 98% 63%, 64% 69%, 77% 96%, 60% 100%, 46% 73%, 20% 94%);
+}
+.aristotle-tour-card {
+  position: absolute;
+  width: min(310px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--ui-edge);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  box-shadow: 0 10px 32px rgb(0 0 0 / .22);
+}
+.aristotle-tour-progress {
+  color: var(--ui-accent);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.aristotle-tour-card h2 {
+  margin: 4px 0 6px;
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+.aristotle-tour-card h2:focus { outline: none; }
+.aristotle-tour-card p { margin: 0; color: var(--ui-muted); }
+.aristotle-tour-actions { display: flex; align-items: center; gap: 4px; margin-top: 14px; }
+.aristotle-tour-actions button {
+  min-height: 36px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-muted);
+  font: 650 13px/1.25 'Instrument Sans', system-ui, sans-serif;
+  cursor: pointer;
+}
+.aristotle-tour-actions [data-tour-action="skip"] { margin-inline-end: auto; }
+.aristotle-tour-actions button:hover { background: var(--ui-hover); color: var(--ui-ink); }
+.aristotle-tour-actions [data-tour-action="next"] {
+  background: var(--ui-primary);
+  color: var(--ui-on-primary);
+}
+.aristotle-tour-actions [data-tour-action="next"]:hover { background: var(--ui-primary-hover); }
+.aristotle-tour-actions button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .aristotle-tour-spotlight {
+    transition: left 220ms ease-out, top 220ms ease-out, width 220ms ease-out, height 220ms ease-out;
+  }
+}

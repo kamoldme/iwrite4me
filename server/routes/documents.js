@@ -1,6 +1,11 @@
 const express = require('express');
+const { sanitizeDocumentHtml, sanitizeMode } = require('../utils/sanitize-html');
+const SESSION_FONTS = new Set(['sans', 'serif', 'mono', 'georgia', 'garamond', 'courier', 'dyslexic', 'fraunces', 'palatino', 'nunito', 'instrument', 'grotesk']);
+function validTabFonts(value) {
+  return Array.isArray(value) && value.length <= 1000 && value.every(font => typeof font === 'string' && SESSION_FONTS.has(font));
+}
 const { v4: uuid } = require('uuid');
-const { findOne, findMany, insertOne, updateOne, deleteOne } = require('../utils/storage');
+const { findOne, findMany, insertOne, updateOne, deleteOne, pool } = require('../utils/storage');
 const { authenticate } = require('../middleware/auth');
 const { logAction } = require('../utils/logger');
 const { getSessionQuota, createSessionDocument, recordBlockedSessionAttempt } = require('../services/sessionQuota');
@@ -34,7 +39,7 @@ function countWordsFromHtml(value) {
 }
 
 function sanitizeCompletionStats({ doc, user, wordCount, duration, content, now = Date.now() }) {
-  const submittedContent = typeof content === 'string' ? content : (doc.content || '');
+  const submittedContent = sanitizeDocumentHtml(typeof content === 'string' ? content : (doc.content || ''));
   const contentWordCount = countWordsFromHtml(submittedContent);
   const fallbackWordCount = Math.max(0, Math.floor(Number(wordCount) || Number(doc.wordCount) || 0));
   const planWordLimit = user.plan === 'premium' ? 10000 : 1500;
@@ -135,7 +140,9 @@ router.post('/heartbeat', (req, res) => {
 router.get('/', async (req, res) => {
   // Include system-deleted (failed) docs for history, admin-deactivated docs, but not manually deleted
   const docs = await findMany('documents.json', d => d.userId === req.user.id && (!d.deleted || d.deletedBySystem || d.deactivatedByAdmin));
-  res.json(docs.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)));
+  res.json(docs
+    .map(d => ({ ...d, content: sanitizeDocumentHtml(d.content || '') }))
+    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)));
 });
 
 router.get('/session-quota', async (req, res) => {
@@ -146,6 +153,38 @@ router.get('/session-quota', async (req, res) => {
   } catch (error) {
     console.error('Session quota error:', error);
     res.status(500).json({ error: 'Could not load session allowance' });
+  }
+});
+
+router.get('/aristotle-tour', async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT NOT (users.data ? 'aristotleTourSeenAt') AND NOT EXISTS (
+         SELECT 1 FROM documents
+         WHERE data->>'userId' = users.id::text AND data->>'mode' = 'normal'
+           AND data->>'guestTrial' IS DISTINCT FROM 'true'
+       ) AS eligible
+       FROM users WHERE id = $1::uuid`,
+      [req.user.id]
+    );
+    res.json({ eligible: rows[0]?.eligible === true });
+  } catch (error) {
+    console.error('Aristotle tour eligibility error:', error);
+    res.status(500).json({ error: 'Could not check tour eligibility' });
+  }
+});
+
+router.post('/aristotle-tour/seen', async (req, res) => {
+  try {
+    await pool.query(
+      `UPDATE users SET data = jsonb_set(data, '{aristotleTourSeenAt}', to_jsonb(NOW()::text))
+       WHERE id = $1 AND NOT (data ? 'aristotleTourSeenAt')`,
+      [req.user.id]
+    );
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Aristotle tour progress error:', error);
+    res.status(500).json({ error: 'Could not save tour progress' });
   }
 });
 
@@ -166,7 +205,8 @@ router.post('/session-quota/blocked-attempt', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { title, content, mode, prompt, dangerVariant, clientRequestId } = req.body;
+  const { title, mode, prompt, dangerVariant, clientRequestId } = req.body;
+  const content = sanitizeDocumentHtml(req.body.content);
   const requestId = typeof clientRequestId === 'string' && /^[a-f0-9-]{36}$/i.test(clientRequestId) ? clientRequestId : null;
   const maintenanceBypass = !!req.app.get('maintenanceState')?.active;
   try {
@@ -183,7 +223,7 @@ router.post('/', async (req, res) => {
       }
       return {
         id: uuid(), userId: req.user.id, title: finalTitle,
-        content: content || '', mode: mode || 'normal',
+        content: content || '', mode: sanitizeMode(mode || 'normal'),
         dangerVariant: mode === 'dangerous' ? (dangerVariant === 'chill' ? 'chill' : 'classic') : null,
         prompt: prompt || '',
         wordCount: (content || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim().split(/\s+/).filter(Boolean).length,
@@ -291,12 +331,13 @@ router.get('/:id', async (req, res) => {
   if (!isOwner && !hasAccess) {
     return res.status(403).json({ error: 'Access denied' });
   }
-  res.json(doc);
+  res.json({ ...doc, content: sanitizeDocumentHtml(doc.content || '') });
 });
 
 router.patch('/:id', async (req, res) => {
   const doc = await findOne('documents.json', d => d.id === req.params.id && d.userId === req.user.id);
   if (!doc) return res.status(404).json({ error: 'Document not found' });
+  if (req.body.tabFonts !== undefined && !validTabFonts(req.body.tabFonts)) return res.status(400).json({ error: 'Invalid tab fonts' });
 
   const updates = {};
   if (req.body.title !== undefined) {
@@ -312,9 +353,10 @@ router.patch('/:id', async (req, res) => {
     updates.title = finalTitle;
   }
   if (req.body.content !== undefined) {
-    updates.content = req.body.content;
-    updates.wordCount = req.body.content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+    updates.content = sanitizeDocumentHtml(String(req.body.content || ''));
+    updates.wordCount = updates.content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim().split(/\s+/).filter(Boolean).length;
   }
+  if (req.body.tabFonts !== undefined) updates.tabFonts = req.body.tabFonts;
   if (req.body.folder !== undefined) updates.folder = req.body.folder;
   updates.updatedAt = new Date().toISOString();
 
@@ -351,8 +393,10 @@ router.post('/:id/complete', async (req, res) => {
     earlyComplete,
     content,
     title,
+    tabFonts,
     activeWritingSeconds
   } = req.body;
+  if (tabFonts !== undefined && !validTabFonts(tabFonts)) return res.status(400).json({ error: 'Invalid tab fonts' });
   const doc = await findOne('documents.json', d => d.id === req.params.id && d.userId === req.user.id);
   if (!doc) return res.status(404).json({ error: 'Document not found' });
   const user = await findOne('users.json', u => u.id === req.user.id);
@@ -408,6 +452,7 @@ router.post('/:id/complete', async (req, res) => {
     updatedAt: new Date().toISOString()
   };
   if (content !== undefined) completeUpdates.content = sanitized.content;
+  if (tabFonts !== undefined) completeUpdates.tabFonts = tabFonts;
   if (title !== undefined) {
     let baseTitle = (title || '').trim() || 'Untitled';
     const userDocs = await findMany('documents.json', d => d.userId === req.user.id && !d.deleted && d.id !== req.params.id);

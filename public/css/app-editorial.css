@@ -57,11 +57,8 @@ html:not(.dark) body.glow-dashboard #view-dashboard #glow-chart path[fill^="url"
 html:not(.dark) body.glow-dashboard #view-dashboard .glow-status-dot {box-shadow:none;background:#246244;}
 html:not(.dark) body.glow-dashboard #view-dashboard .glow-activity {height:276px;}
 html:not(.dark) body.glow-dashboard #view-dashboard .glow-activity-heading {inset:24px 26px auto;}
-html:not(.dark) body.glow-dashboard #view-dashboard .glow-reading strong {font-size:42px;letter-spacing:-.035em;}
 html:not(.dark) body.glow-dashboard #view-dashboard .glow-range {border-radius:7px;background:var(--ui-field);border-color:var(--ui-edge);}
-html:not(.dark) body.glow-dashboard #view-dashboard .glow-range select {font-size:13px;}
-html:not(.dark) body.glow-dashboard #view-dashboard .glow-chart-footer {inset:auto 24px 18px;font-size:12px;color:var(--ui-muted);}
-html:not(.dark) body.glow-dashboard #view-dashboard .glow-chart-date {font-size:12px;}
+html:not(.dark) body.glow-dashboard #view-dashboard .glow-chart-footer {inset:auto 24px 18px;color:var(--ui-muted);}
 html:not(.dark) body.glow-dashboard #view-dashboard .dashboard-hero {min-height:0;padding:0 0 22px;}
 html:not(.dark) body.glow-dashboard #view-dashboard .dashboard-hero-kicker {font-size:14px;color:var(--ui-muted);}
 html:not(.dark) body.glow-dashboard #view-dashboard :is(.dash-stat-label,.dash-stat-sub) {font-size:13px;color:var(--ui-muted);}
@@ -81,7 +78,7 @@ html:not(.dark) body.glow-dashboard #view-dashboard .glow-dial-knob circle:last-
 html:not(.dark) body.glow-dashboard #view-dashboard #td-edit-goal-btn {background:#e5efdf;color:#315638;border-color:#b7cbb0;}
 html:not(.dark) body.glow-dashboard #view-dashboard .td-reflection-card {grid-column:1;grid-row:2;padding:22px 24px;margin:0;}
 html:not(.dark) body.glow-dashboard #view-dashboard .td-sticky {background:none;box-shadow:none;transform:none;padding:12px 0 0;}
-html:not(.dark) body.glow-dashboard #view-dashboard .td-sticky p {font:400 19px/1.55 Georgia,serif;color:var(--ui-ink);}
+html:not(.dark) body.glow-dashboard #view-dashboard .td-sticky p {font:400 21.85px/1.55 Georgia,serif;color:var(--ui-ink);}
 html:not(.dark) body.glow-dashboard #view-dashboard .td-sticky-feather {display:none;}
 html:not(.dark) body.glow-dashboard #view-dashboard .dash-panel-tabs {grid-column:2;grid-row:1/3;min-height:100%;padding:24px;}
 html:not(.dark) body.glow-dashboard #view-dashboard .glow-rhythm-mark {width:32px;height:32px;border-radius:0;background:none;box-shadow:none;color:var(--ui-accent);}
@@ -144,7 +141,7 @@ body.glow-dashboard #view-friends .workspace-friend-finder h2 {font-size:17px;ma
 body.glow-dashboard #view-friends .workspace-friend-finder p {flex:1;margin:0;font-size:14px;}
 body.glow-dashboard #view-friends #friends-add-toggle-btn {width:auto;margin:0;flex:none;}
 body.glow-dashboard #view-friends #friends-add-row {flex-basis:100%;margin:0;}
-body.glow-dashboard #view-friends .friend-row {border-radius:10px;}
+body.glow-dashboard #view-friends .friend-row {border-radius:0;}
 body.glow-dashboard #view-leaderboard.workspace-v2 .lb-rail-card {padding:20px 24px;border-radius:10px;gap:24px;background:var(--ui-surface);border-color:var(--ui-edge);}
 body.glow-dashboard #view-leaderboard.workspace-v2 .lb-rail-rank-num {font-size:34px;}
 body.glow-dashboard #view-leaderboard.workspace-v2 .lb-board-card {border-radius:10px;}
@@ -290,7 +287,7 @@ html:not(.dark) body.glow-dashboard #view-dashboard .dashboard-stats-row .dash-s
 html:not(.dark) body.glow-dashboard #view-dashboard .dashboard-stats-row .dash-stat-sessions{--stat-color:var(--ui-accent);}
 html:not(.dark) body.glow-dashboard #view-dashboard .dashboard-stats-row .dash-stat-streak{--stat-color:#9b641f;}
 html:not(.dark) body.glow-dashboard #view-dashboard .dashboard-stats-row .dash-stat-xp{--stat-color:var(--ui-accent);}
-body.glow-dashboard #view-dashboard .dash-stat-card .dash-stat-emoji{display:grid;place-items:center;grid-column:2;grid-row:1/3;align-self:start;width:38px;height:38px;margin:0;border-radius:12px;background:color-mix(in srgb,var(--stat-color) 12%,transparent);color:var(--stat-color);filter:none;}
+body.glow-dashboard #view-dashboard .dash-stat-card .dash-stat-emoji{display:none;place-items:center;grid-column:2;grid-row:1/3;align-self:start;width:38px;height:38px;margin:0;border-radius:12px;background:color-mix(in srgb,var(--stat-color) 12%,transparent);color:var(--stat-color);filter:none;}
 body.glow-dashboard #view-dashboard .dash-stat-emoji svg{width:23px;height:23px;}
 body.glow-dashboard #view-dashboard .dash-stat-card .dash-stat-value{grid-column:1/-1;grid-row:2;font:400 clamp(36px,3.2vw,44px)/1.1 'Instrument Sans',sans-serif;color:var(--ui-ink);letter-spacing:-.04em;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere;}
 body.glow-dashboard #view-dashboard .dash-stat-card .dash-stat-label{grid-column:1;grid-row:1;font-size:13px;color:var(--ui-muted);}
@@ -503,7 +500,7 @@ body.glow-dashboard #view-settings .profile-section:has(#profile-banner-preview)
 body.glow-dashboard #view-settings .profile-section:has(#profile-banner-preview)>div:last-child{margin-top:auto;padding-top:16px;}
 body.glow-dashboard #view-upgrade .sub-history-btn{line-height:1;}
 body.glow-dashboard #view-upgrade .sub-history-btn :is(svg,span){display:inline-flex;align-items:center;justify-content:center;flex:none;vertical-align:middle;line-height:1;}
-/* One green folder family, with a mode glyph instead of colour-coded labels. */
+/* Session colors follow the mode picker and retain distinct mode glyphs. */
 body.glow-dashboard #view-documents .session-folder-mark{position:relative;display:block;width:34px;height:30px;color:var(--ui-accent);flex:none;}
 body.glow-dashboard #view-documents .session-folder-mark .doc-folder-glyph-back{fill:var(--ui-accent);}
 body.glow-dashboard #view-documents .session-folder-mark .doc-folder-glyph-front{fill:var(--ui-selected-edge);}
@@ -511,6 +508,18 @@ body.glow-dashboard #view-documents .session-folder-mode{position:absolute;botto
 body.glow-dashboard #view-documents .session-folder-mode svg{width:14px;height:14px;}
 body.glow-dashboard #view-documents :is(.doc-mode-badge,.doc-mode-badge.doc-mode-time,.doc-mode-badge.doc-mode-dangerous,.doc-mode-badge.doc-mode-zen,.doc-mode-badge.doc-mode-duel){display:grid;place-items:center;width:28px;height:28px;padding:5px;border-radius:8px;background:var(--ui-selected);color:var(--ui-accent);border:0;}
 body.glow-dashboard #view-documents .doc-mode-badge svg{width:18px;height:18px;}
+body.glow-dashboard #view-documents .doc-card[data-session-mode=timed]{--session-color:#3478a8;--session-soft:#e3f1fa;--session-front:#b9dced;}
+body.glow-dashboard #view-documents .doc-card[data-session-mode=dangerous]{--session-color:#b54e42;--session-soft:#fbe9e5;--session-front:#edbcb2;}
+body.glow-dashboard #view-documents .doc-card[data-session-mode=zen]{--session-color:#347b55;--session-soft:#e4f3e8;--session-front:#badfc3;}
+body.glow-dashboard #view-documents .doc-card[data-session-mode=duel]{--session-color:#9b6b13;--session-soft:#f9f0d7;--session-front:#ebd19a;}
+body.glow-dashboard #view-documents .doc-card[data-session-mode=legacy]{--session-color:#687580;--session-soft:#ebeff1;--session-front:#cbd4da;}
+body.glow-dashboard #view-documents .doc-card[data-session-mode] .session-folder-mark{color:var(--session-color);}
+body.glow-dashboard #view-documents .doc-card[data-session-mode] .session-folder-mark .doc-folder-glyph-back{fill:var(--session-color);}
+body.glow-dashboard #view-documents .doc-card[data-session-mode] .session-folder-mark .doc-folder-glyph-front{fill:var(--session-front);}
+body.glow-dashboard #view-documents .doc-card[data-session-mode] .session-folder-mode{color:var(--session-color);}
+body.glow-dashboard #view-documents .doc-card[data-session-mode] .doc-mode-badge{background:var(--session-soft);color:var(--session-color);}
+body.glow-dashboard #view-documents #all-docs .doc-card[data-session-mode]{background:color-mix(in srgb,var(--session-soft) 30%,var(--ui-surface));border-color:color-mix(in srgb,var(--session-color) 18%,var(--ui-edge));}
+html.dark body.glow-dashboard #view-documents #all-docs .doc-card[data-session-mode]{background:color-mix(in srgb,var(--session-color) 10%,var(--ui-surface));}
 body.glow-dashboard #view-documents:is([data-library-layout=grid],[data-library-layout=list]) #all-docs .doc-card{display:grid;grid-template-columns:34px minmax(0,1fr) 28px 24px;grid-template-rows:auto auto;align-content:center;align-items:center;gap:8px 12px;min-height:98px;height:auto;padding:18px;}
 body.glow-dashboard #view-documents #all-docs :is(.doc-card-info,.doc-card-text,.doc-card-right){display:contents;}
 body.glow-dashboard #view-documents #all-docs .session-folder-mark{grid-column:1;grid-row:1/3;}
@@ -537,7 +546,7 @@ body.glow-dashboard #session-modal .mp-bottom[data-mode=duel] #modal-start{min-h
 @media(max-width:1000px){body.glow-dashboard #view-friends .friends-split-layout{grid-template-columns:1fr;}body.glow-dashboard #view-friends #workspace-friends-activity{padding:24px 0 0;border-left:0;border-top:1px solid var(--ui-edge);}}
 @media(max-width:900px){body.glow-dashboard #view-settings .workspace-settings-media{grid-template-columns:1fr;}}
 body.glow-dashboard #view-documents .doc-pin-inline{display:inline-block;width:14px;height:14px;vertical-align:middle;margin-right:5px;color:var(--ui-accent);}
-body.glow-dashboard #view-friends :is(#workspace-friends-directory,#workspace-friends-activity){display:flex;flex-direction:column;padding:24px;border:1px solid var(--ui-edge);border-radius:28px;background:var(--ui-surface);}
+body.glow-dashboard #view-friends :is(#workspace-friends-directory,#workspace-friends-activity){display:flex;flex-direction:column;padding:24px;border:1px solid var(--ui-edge);border-radius:12px;background:var(--ui-surface);}
 body.glow-dashboard #view-friends #workspace-friends-directory .friends-table-card{flex:1;}
 body.glow-dashboard #view-friends #activity-feed:has(.empty-state){flex:1;min-height:240px;}
 body.glow-dashboard #view-friends #activity-feed>.empty-state{border:0;border-radius:0;box-shadow:none;}
@@ -656,6 +665,7 @@ body.glow-dashboard #dashboard-notif-dropdown .dashboard-notif-empty{display:gri
 /* The page takes its final layout once; only its visual offset animates. */
 body.glow-dashboard .app-container .main-content{transition:none!important;}
 body.glow-dashboard .app-container .sidebar{contain:layout paint;}
+@media(prefers-reduced-motion:no-preference){body.glow-dashboard .app-container.shell-motion-ready .sidebar{min-width:0;transition:none;}}
 html.theme-wave::view-transition-old(root),html.theme-wave::view-transition-new(root){animation:none;mix-blend-mode:normal;}
 html.theme-wave::view-transition-old(root){z-index:0;}
 html.theme-wave::view-transition-new(root){z-index:1;}
@@ -663,6 +673,12 @@ html.theme-wave::view-transition-group(root){animation:none;}
 html.theme-wave *,html.theme-wave *::before,html.theme-wave *::after{transition:none!important;}
 @media(max-width:600px){body.glow-dashboard #view-leaderboard #lb-your-note{margin-inline-start:0;}}
 @media(prefers-reduced-motion:reduce){body.glow-dashboard.app-chrome-visible #dashboard-notif-dropdown{transition:none!important;transform:none;}}
+
+/* Keep the avatar compact and give the banner more room. */
+@media(min-width:901px){body.glow-dashboard #view-settings .workspace-settings-media{grid-template-columns:minmax(0,1fr) minmax(0,2fr);}}
+body.glow-dashboard #view-settings.workspace-v2 .profile-avatar-wrap{align-items:center;text-align:center;}
+body.glow-dashboard #view-settings.workspace-v2 .profile-avatar-actions{justify-content:center;}
+body.glow-dashboard #view-settings.workspace-v2 :is(#change-password-section,.danger-zone-section){width:100%;max-width:640px;}
 /* Drafts are a compact writing list with a predictable action column. */
 body.glow-dashboard #view-stories.workspace-v2.stories-mode-feed .stories-mine-list{display:flex;flex-direction:column;gap:12px;max-width:none;margin:0;}
 body.glow-dashboard #view-stories.workspace-v2.stories-mode-feed .story-doc-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px;min-height:84px;margin:0;padding:18px 20px;border-radius:14px!important;}
