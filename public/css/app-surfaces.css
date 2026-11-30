@@ -77,6 +77,28 @@ body.glow-dashboard .app-container .workspace-library-rail {border-radius:0!impo
 body.glow-dashboard .app-container :is(.upgrade-price-option,.settings-plan-row,.support-image-drop) {border-radius:12px!important;}
 body.glow-dashboard.app-chrome-visible :is(.folder-context-menu,.doc-export-submenu,#dashboard-notif-dropdown,#stories-notif-dropdown,#duel-mm-lobby-popover) {border-radius:12px!important;}
 
+/* The search field and its adjacent action share one control edge. */
+body.glow-dashboard #view-documents .workspace-library-tools :is(#session-search, #history-btn) {
+  box-sizing: border-box;
+  height: 40px !important;
+  min-height: 40px;
+  padding-block: 0;
+  border: 1px solid var(--ui-field-edge);
+  border-radius: 10px !important;
+  background: var(--ui-surface);
+  box-shadow: none;
+  font: 400 14px/1.4 'Instrument Sans', sans-serif;
+}
+body.glow-dashboard #view-documents .workspace-library-tools :is(#session-search:focus, #history-btn:focus-visible) {
+  border: 2px solid var(--ui-accent);
+  outline: none;
+}
+@media (forced-colors: active) {
+  body.glow-dashboard #view-documents .workspace-library-tools :is(#session-search:focus, #history-btn:focus-visible) {
+    border-color: Highlight;
+  }
+}
+
 /* Session manuscripts. Folders have their own navigation and drag targets. */
 body.glow-dashboard .app-container #view-documents[data-library-layout] #all-docs .doc-card.manuscript {
   --paper-inset: clamp(16px, 1.6vw, 24px);
@@ -99,7 +121,9 @@ body.glow-dashboard .app-container #view-documents[data-library-layout] #all-doc
   padding: 18px var(--paper-inset);
   height: 162px;
   overflow: hidden;
-  background: var(--ui-surface);
+  background-color: var(--ui-field);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 25px, color-mix(in srgb, var(--ui-accent) 11%, transparent) 25px 26px);
+  background-position: 0 16px;
 }
 #all-docs .manuscript-excerpt {
   margin: 0;
@@ -120,7 +144,7 @@ body.glow-dashboard .app-container #view-documents[data-library-layout] #all-doc
   column-gap: 10px;
   padding: 13px var(--paper-inset) 15px;
   border-top: 1px solid var(--ui-edge);
-  background: color-mix(in srgb, var(--ui-selected) 44%, var(--ui-surface));
+  background: var(--ui-surface);
 }
 body.glow-dashboard #view-documents #all-docs .manuscript h4 {
   grid-area: 1 / 1;
