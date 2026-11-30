@@ -2349,11 +2349,7 @@ const Editor = {
     if (btn) btn.classList.toggle('is-active', on);
     // Big toggle button in the dropdown
     const toggleBtn = document.getElementById('focus-big-toggle-btn');
-    if (toggleBtn) {
-      toggleBtn.classList.toggle('on', on);
-      const lbl = toggleBtn.querySelector('.focus-toggle-label');
-      if (lbl) lbl.textContent = on ? 'On' : 'Off';
-    }
+    if (toggleBtn) toggleBtn.setAttribute('aria-checked', String(on));
     try { localStorage.setItem('iwrite_focus_mode', on ? '1' : '0'); } catch {}
     App._syncToolsToggles?.();
     if (on) { this._playFocusActivateAnim(); this._updateFocusLine(); }
