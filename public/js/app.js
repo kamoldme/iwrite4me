@@ -2805,6 +2805,19 @@ const App = {
         };
         return;
       }
+      if (containerId === 'all-docs' && !this.currentFolder && (!this._docsFilter || this._docsFilter === 'all')) {
+        container.innerHTML = `
+          <section class="first-draft-invitation" aria-labelledby="first-draft-title">
+            <div>
+              <h2 id="first-draft-title">Start your first draft</h2>
+              <p>Your saved sessions will appear here.</p>
+              <button type="button" class="btn btn-primary btn-small">Start writing</button>
+            </div>
+            <img src="/media/hero-notebook-pen.png" width="1061" height="1098" alt="">
+          </section>`;
+        container.querySelector('button').onclick = () => this.openSessionModal();
+        return;
+      }
       // Inside a folder, say "No documents in this folder"
       const emptyMsg = this.currentFolder
         ? { title: 'No documents in this folder', sub: 'Move documents here or start a new session.' }
