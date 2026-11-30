@@ -53,7 +53,7 @@ test('the Google sign-in callback transfers a finished guest draft', async () =>
     'register-form': { hidden: false }, 'register-privacy-consent': { checked: true },
     'auth-view': { style: {} }, 'app-view': { style: {} }
   };
-  const document = { title: 'Test', addEventListener() {}, getElementById: id => elements[id] || null, querySelector() { return null; }, documentElement: { classList: { add() {} } } };
+  const document = { title: 'Test', addEventListener() {}, getElementById: id => elements[id] || null, querySelector() { return null; }, documentElement: { classList: { add() {}, remove() {} } } };
   const calls = [];
   const API = {
     setToken: token => calls.push(['token', token]),
