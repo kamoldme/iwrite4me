@@ -126,6 +126,7 @@ const App = {
       if (profileUsername) {
         document.getElementById('auth-view').style.display = 'none';
         document.getElementById('app-view').style.display = 'block';
+        document.documentElement.classList.remove('app-loading');
         document.querySelectorAll('.sidebar').forEach(s => s.style.display = 'none');
         document.querySelector('.main-content').style.marginLeft = '0';
         document.body.classList.add('public-profile');
@@ -169,6 +170,8 @@ const App = {
       } else {
         // Network error or server down — retry after 3s, keep token
         console.warn('Server unreachable, retrying...', err);
+        const status = document.getElementById('app-load-status');
+        if (status) status.textContent = 'Reconnecting to iWrite…';
         setTimeout(() => this.init(), 3000);
         return;
       }
@@ -184,6 +187,7 @@ const App = {
 
   showAuth() {
     document.getElementById('auth-view').style.display = 'flex';
+    document.documentElement.classList.remove('app-loading');
     document.getElementById('app-view').style.display = 'none';
     this.bindAuthEvents();
     this.initAuthCarousel();
@@ -360,6 +364,7 @@ const App = {
     Monsters.destroy();
     document.getElementById('auth-view').style.display = 'none';
     document.getElementById('app-view').style.display = 'block';
+    document.documentElement.classList.remove('app-loading');
     this.updateUserUI();
     // Check for pending admin-awarded PRO congrats (show confetti + message)
     setTimeout(() => this.checkPendingProCongrats(), 800);

@@ -1,6 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="app-loading">
 <head>
+  <script>
+    // Set the canvas before the first stylesheet or account request can delay paint.
+    try {
+      const guest = location.pathname === '/start-writing' || new URLSearchParams(location.search).get('guest') === '1';
+      const theme = guest ? JSON.parse(localStorage.getItem('iwrite_guest_trial') || 'null')?.theme : localStorage.getItem('iwrite_theme');
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+    } catch {}
+  </script>
+  <style>
+    html.app-loading { background: #fafaf8; color-scheme: light; }
+    html.dark.app-loading { background: #050809; color-scheme: dark; }
+    html.app-loading body.glow-dashboard { background: inherit; }
+    html.app-loading body.glow-dashboard::before, html.app-loading body.glow-dashboard::after { content: none; }
+    #app-load-status { display: none; }
+    html.app-loading #app-load-status {
+      position: fixed; inset: 0; display: grid; place-items: center;
+      margin: 0; color: var(--ui-muted, #59635b); font: 500 14px/1.5 system-ui, sans-serif;
+      pointer-events: none;
+    }
+    body:has(#writing-entry) #app-load-status { visibility: hidden; }
+  </style>
+
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-LGSXDSW496"></script>
   <script>
@@ -38,6 +60,7 @@
   <link rel="stylesheet" href="/css/session-workspace.css?v=session-library-2">
 </head>
 <body class="glow-dashboard">
+  <p id="app-load-status" role="status">Opening iWrite…</p>
   <!-- Desktop-only gate: the writing app needs a real keyboard + screen. Shown on phones. -->
   <div id="mobile-gate" aria-hidden="true">
     <div class="mobile-gate-inner">
@@ -389,7 +412,6 @@
               <p class="glow-empty" id="glow-empty" hidden>Your next saved session will appear here.</p>
             </section>
             <details class="glow-chart-data"><summary>View activity data</summary><div class="glow-data-scroll"><table><caption>Saved words by day</caption><thead><tr><th scope="col">Date</th><th scope="col">Words</th></tr></thead><tbody id="glow-data-rows"></tbody></table></div></details>
-            <section class="glow-recent" aria-labelledby="glow-recent-title"><div class="glow-section-head"><div><h2 id="glow-recent-title">Back to your words</h2><p>Pick up where you left off.</p></div><button class="btn btn-ghost" id="glow-all-docs">All documents <span aria-hidden="true">↗</span></button></div><div id="glow-recent-docs"></div></section>
             <div class="dash-row-top">
               <div class="td-mid-stack">
                 <section class="td-progress-card" aria-label="Daily writing goal">
@@ -1941,10 +1963,10 @@
   <script src="/js/monsters.js?v=18"></script>
   <script src="/js/feedback.js?v=optional-feedback-2"></script>
   <script src="/js/editor.js?v=session-library-2"></script>
-  <script src="/js/app.js?v=session-paper-nav-1"></script>
+  <script src="/js/app.js?v=dashboard-refresh-1"></script>
   <script src="/js/stories.js?v=24"></script>
   <script src="/js/paper-zoom.js?v=5"></script>
-  <script src="/js/glow-widgets.js?v=5"></script>
+  <script src="/js/glow-widgets.js?v=dashboard-refresh-1"></script>
   <script src="/js/staging-chrome.js?v=6"></script>
   <script src="/js/workspace-pages.js?v=session-paper-nav-1"></script>
   <script>

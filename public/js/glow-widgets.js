@@ -68,29 +68,7 @@
       }
       return row;
     }));
-    renderRhythm(); renderRecent(); renderGoal();
-  }
-  function renderRecent() {
-    const recent = docs().slice().sort((a, b) => dateOf(b) - dateOf(a)).slice(0, 3);
-    const list = $('glow-recent-docs');
-    list.replaceChildren();
-    if (!recent.length) {
-      const message = document.createElement('p'); message.className = 'glow-recent-empty';
-      message.textContent = 'A blank page is a good beginning. Your saved documents will appear here.';
-      list.append(message); return;
-    }
-    for (const doc of recent) {
-      const button = document.createElement('button'); button.type = 'button'; button.className = 'glow-document';
-      const icon = document.createElement('span'); icon.className = 'glow-doc-icon'; icon.setAttribute('aria-hidden', 'true');
-      icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h6"/></svg>';
-      const copy = document.createElement('span'); copy.className = 'glow-doc-copy';
-      const title = document.createElement('strong'); title.textContent = doc.title || 'Untitled document';
-      const meta = document.createElement('span'); meta.textContent = `${words(doc).toLocaleString()} words · ${Number.isFinite(dateOf(doc).getTime()) ? shortDate(dateOf(doc)) : 'Saved document'}`;
-      copy.append(title, meta);
-      const arrow = document.createElement('span'); arrow.className = 'glow-doc-arrow'; arrow.textContent = '↗'; arrow.setAttribute('aria-hidden', 'true');
-      button.append(icon, copy, arrow);
-      button.addEventListener('click', () => App.openDocument(doc.id)); list.append(button);
-    }
+    renderRhythm(); renderGoal();
   }
   function renderRhythm() {
     const sessions = docs().slice().sort((a, b) => dateOf(a) - dateOf(b)).slice(-20);
@@ -159,7 +137,6 @@
     readDay(Math.max(0, Math.min(activityDays.length - 1, Math.round(fraction * (activityDays.length - 1)))));
   });
   $('glow-chart').addEventListener('pointerleave', () => readDay(activityDays.length - 1));
-  $('glow-all-docs').addEventListener('click', () => App.switchView('documents'));
   new MutationObserver(syncVisibility).observe(view, { attributes: true, attributeFilter: ['style', 'class'] });
   new MutationObserver(renderGoal).observe(view.querySelector('.td-progress-count'), { childList: true, subtree: true, characterData: true });
   new MutationObserver(renderActivity).observe($('heatmap-grid'), { childList: true });
