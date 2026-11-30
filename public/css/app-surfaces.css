@@ -99,47 +99,6 @@ body.glow-dashboard #view-documents .workspace-library-tools :is(#session-search
   }
 }
 
-/* The empty activity timeline has one marker per day, all on the zero line. */
-body.glow-dashboard #view-dashboard .glow-activity:has(.activity-zero-days) { height: 226px; }
-#view-dashboard #glow-chart:has(.activity-zero-days) {
-  background: linear-gradient(to top, color-mix(in srgb, var(--ui-selected) 45%, var(--ui-surface)) 0 76px, transparent 76px);
-}
-#view-dashboard .activity-zero-days {
-  position: absolute;
-  inset: auto 26px 45px;
-  height: 32px;
-  display: flex;
-  justify-content: space-between;
-  align-items: end;
-  border-bottom: 1px solid var(--ui-edge);
-}
-.activity-zero-days span {
-  position: relative;
-  color: var(--ui-muted);
-  font: 400 11px/1.4 'Instrument Sans', sans-serif;
-  padding-bottom: 9px;
-  text-align: center;
-}
-.activity-zero-days span::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  box-sizing: border-box;
-  width: 6px;
-  height: 6px;
-  border: 1px solid var(--ui-field-edge);
-  background: var(--ui-surface);
-  border-radius: 50%;
-  transform: translate(-50%, 50%);
-}
-.activity-zero-days span:last-child::after { border-color: var(--ui-accent); background: var(--ui-accent); }
-body.glow-dashboard #view-dashboard #glow-empty {
-  inset: auto 26px 91px;
-  max-width: none;
-  color: var(--ui-muted);
-  font: 400 14px/1.5 'Instrument Sans', sans-serif;
-}
 #view-documents #all-docs .first-draft-invitation {
   grid-column: 1 / -1;
   display: flex;
