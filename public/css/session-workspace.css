@@ -235,8 +235,8 @@ body.glow-dashboard #editor-container:has(#editor-title[readonly]) #editor-texta
 
 /* A miniature page shows the writer what the focus switch does. */
 body.glow-dashboard #editor-focus-dropdown {
-  width: 248px !important;
-  padding: 8px 16px 16px !important;
+  width: 298px !important;
+  padding: 10px 19px 19px !important;
   border-radius: 12px !important;
 }
 .focus-paper-control {
@@ -262,6 +262,12 @@ body.glow-dashboard #editor-focus-dropdown {
   background: var(--ui-field-edge);
   border-radius: 12px;
 }
+/* Keep keyboard focus on the switch itself. */
+body.glow-dashboard #editor-focus-dropdown .focus-paper-control:focus-visible { outline: none; }
+.focus-paper-control:focus-visible .focus-paper-switch {
+  outline: 2px solid var(--ui-muted);
+  outline-offset: 3px;
+}
 .focus-paper-switch::after {
   content: '';
   width: 16px;
@@ -275,11 +281,9 @@ body.glow-dashboard #editor-focus-dropdown {
 }
 .focus-paper-control[aria-checked=true] .focus-paper-switch::after { background: var(--ui-on-primary); }
 .focus-paper-sample {
-  margin-top: 4px;
-  padding-inline-start: 10px;
-  border-inline-start: 2px solid var(--ui-selected-edge);
+  margin-top: 5px;
   color: var(--ui-ink);
-  font: 14px/1.65 Georgia, serif;
+  font: 14px/1.95 Georgia, serif;
 }
 .focus-paper-sample span { display: block; }
 .focus-paper-control[aria-checked=true] + .focus-paper-sample span:not(:nth-child(2)) {
