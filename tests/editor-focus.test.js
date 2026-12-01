@@ -13,8 +13,9 @@ function fixture() {
   editor.active = true;
   let leaves = 0, returns = 0;
   editor.onTabLeave = () => leaves++;
+  const returnToTab = editor.onTabReturn.bind(editor);
   editor.onTabReturn = () => returns++;
-  return { editor, document, flush: () => tasks.splice(0).forEach(fn => fn()), counts: () => ({ leaves, returns }) };
+  return { editor, document, returnToTab, flush: () => tasks.splice(0).forEach(fn => fn()), counts: () => ({ leaves, returns }) };
 }
 
 test('iframe focus does not start a leave countdown or steal focus back', () => {
@@ -64,4 +65,14 @@ test('the countdown alarm starts once and stops its oscillators on return', () =
   f.editor._stopTabAlarm();
   assert.ok(oscillators.every(node => node.stopped));
   assert.equal(f.editor._tabAlarmNodes, null);
+});
+
+test('return after a suspended grace countdown applies the session deadline', () => {
+  const f = fixture();
+  f.editor.tabCountdown = 1;
+  f.editor.tabLeftTime = Date.now() - (f.editor.tabGracePeriod + 1) * 1000;
+  let abandoned = false;
+  f.editor.abandonSession = () => { abandoned = true; };
+  f.returnToTab();
+  assert.equal(abandoned, true);
 });

@@ -277,7 +277,7 @@ const Editor = {
 
     // Enter fullscreen for Time + Dangerous (Zen has no tab-lock)
     this._fullscreenActive = false;
-    if (mode !== 'zen' && !this._guestTrial) {
+    if (mode !== 'zen' && !this._guestTrial && !document.hidden) {
       try {
         const el = document.documentElement;
         const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
@@ -408,6 +408,8 @@ const Editor = {
       window.addEventListener('blur', this.onWindowBlur);
       window.addEventListener('focus', this.onWindowFocus);
       this._startFocusCheck();
+      // The writer may have left while the session document was being created.
+      if (document.hidden || !document.hasFocus()) this.onTabLeave();
     }
     if (mode !== 'dangerous') this.bindFormatting();
     this.updateWordCount();
@@ -982,6 +984,11 @@ const Editor = {
     if (this.tabCountdown && this.tabLeftTime) {
       const awaySeconds = Math.floor((Date.now() - this.tabLeftTime) / 1000);
       const remaining = this.tabGracePeriod - awaySeconds;
+      // Background tabs can suspend the interval until after the writer returns.
+      if (this.active && !this.abandoned && remaining <= 0) {
+        this.abandonSession();
+        return;
+      }
       if (this.active && !this.abandoned && remaining > 0 && remaining <= this.tabGracePeriod) {
         App.toast('You’re back. Your writing is safe. Keep this tab open to continue.', 'success');
       }
