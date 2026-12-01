@@ -55,7 +55,7 @@
   <link rel="stylesheet" href="/css/staging-surfaces.css?v=3">
   <link rel="stylesheet" href="/css/sidebar-redesign.css?v=2">
   <link rel="stylesheet" href="/css/workspace-pages.css?v=staging-dashboard-2">
-  <link rel="stylesheet" href="/css/app-editorial.css?v=dec1-plan-paper">
+  <link rel="stylesheet" href="/css/app-editorial.css?v=dec1-duration-presets">
   <link rel="stylesheet" href="/css/app-surfaces.css?v=dec1-paper-states">
   <link rel="stylesheet" href="/css/session-workspace.css?v=dec1-quick-controls">
   <link rel="stylesheet" href="/css/session-tour.css?v=dec1-dash-tour">
@@ -1568,14 +1568,17 @@
         <!-- Duration, allowance and start share one desktop row. -->
         <section class="mp-bottom" id="mp-bottom">
           <div class="mp-bottom-left" id="mp-bottom-left">
-            <div class="time-presets" id="time-presets" role="group" aria-label="Session duration" data-for-mode="normal">
-              <button class="time-preset" data-minutes="5">5 min</button>
-              <button class="time-preset" data-minutes="15">15 min</button>
-              <button class="time-preset active" data-minutes="30">30 min</button>
-              <button class="time-preset" data-minutes="45">45 min</button>
-              <button class="time-preset" data-minutes="60">60 min</button>
-              <button class="time-preset" data-minutes="0">Unlimited</button>
-              <button class="time-preset time-preset-add" id="time-preset-add-btn" title="Custom time">+</button>
+            <div class="time-presets" id="time-presets" role="group" aria-labelledby="duration-heading" data-for-mode="normal">
+              <h3 id="duration-heading">Session duration</h3>
+              <div class="duration-options">
+                <button type="button" class="time-preset" data-minutes="5" aria-pressed="false">5 min</button>
+                <button type="button" class="time-preset" data-minutes="15" aria-pressed="false">15 min</button>
+                <button type="button" class="time-preset active" data-minutes="30" aria-pressed="true">30 min</button>
+                <button type="button" class="time-preset" data-minutes="45" aria-pressed="false">45 min</button>
+                <button type="button" class="time-preset" data-minutes="60" aria-pressed="false">60 min</button>
+                <button type="button" class="time-preset" data-minutes="0" aria-pressed="false">Unlimited</button>
+                <button type="button" class="time-preset time-preset-add" id="time-preset-add-btn" aria-expanded="false" aria-controls="time-custom-row" aria-pressed="false">Custom</button>
+              </div>
             </div>
             <div class="time-presets" id="danger-time-presets" role="group" aria-label="Dangerous session duration" data-for-mode="dangerous" style="display:none">
               <button class="time-preset" data-minutes="3">3 min</button>
@@ -1585,7 +1588,7 @@
               <button class="time-preset time-preset-add" id="danger-custom-time-btn" title="Custom time">+</button>
             </div>
             <div class="time-custom-row" id="time-custom-row" style="display:none">
-              <input type="number" id="custom-time-input" min="1" max="1440" placeholder="e.g. 25">
+              <input type="number" id="custom-time-input" aria-label="Custom duration in minutes" required step="1" min="1" max="1440" placeholder="e.g. 25">
               <span class="input-suffix">min</span>
               <button class="btn btn-primary btn-small" id="custom-time-set">Set</button>
             </div>
@@ -1925,7 +1928,7 @@
   <script src="/js/writing-clipboard.js?v=dec1-native-paste"></script>
   <script src="/js/editor.js?v=dec1-countdown-beeps"></script>
   <script src="/js/session-tour.js?v=dec1-dash-tour"></script>
-  <script src="/js/app.js?v=dec1-plan-paper"></script>
+  <script src="/js/app.js?v=dec1-duration-presets"></script>
   <script src="/js/stories.js?v=dec1-quick-controls"></script>
   <script src="/js/paper-zoom.js?v=dec1-quick-controls"></script>
   <script src="/js/glow-widgets.js?v=dec1-dash-tour"></script>

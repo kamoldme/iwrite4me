@@ -796,3 +796,38 @@ body.glow-dashboard #view-upgrade .upgrade-card-features li::before {
   font-size: 14px;
   cursor: pointer;
 }
+
+body.glow-dashboard #session-modal .mp-bottom #time-presets {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+#session-modal #duration-heading {
+  margin: 0;
+  font: 500 25px/1.2 Georgia, serif;
+  letter-spacing: -.02em;
+  color: var(--ui-ink);
+}
+#session-modal .duration-options { display: flex; flex-wrap: wrap; gap: 7px; }
+body.glow-dashboard #session-modal #time-presets .time-preset {
+  height: auto;
+  min-height: 36px;
+  padding: 7px 12px;
+  gap: 5px;
+  border: 1px solid var(--ui-edge);
+  border-radius: 7px;
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  font: 500 14px/1.35 'Instrument Sans', sans-serif;
+  white-space: nowrap;
+}
+body.glow-dashboard #session-modal #time-presets .time-preset[aria-pressed="true"] {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  border-color: var(--ui-selected-edge);
+}
+#session-modal .duration-pro { color: var(--ui-muted); font-size: 10px; }
+#session-modal #time-presets .time-custom-row { margin-top: 0; flex-wrap: wrap; }
+@media (hover: hover) {
+  body.glow-dashboard #session-modal #time-presets .time-preset:hover { border-color: var(--ui-field-edge); }
+}

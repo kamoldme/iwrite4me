@@ -1234,6 +1234,7 @@ const App = {
         const freeMinutes = [30, 45, 60];
         if (!isPro && !freeMinutes.includes(mins)) {
           this.toast('This timer option is a Pro feature.', 'info');
+          this.closeSessionModal();
           this.openPricing();
           return;
         }
@@ -1245,32 +1246,34 @@ const App = {
       });
     });
 
-    document.getElementById('time-preset-add-btn').addEventListener('click', () => {
-      const isPro = this.user && this.user.plan === 'premium';
-      if (!isPro) {
+    const toggleCustomDuration = (button) => {
+      if (this.user?.plan !== 'premium') {
         this.toast('Custom timer is a Pro feature.', 'info');
+        this.closeSessionModal();
         this.openPricing();
         return;
       }
       const row = document.getElementById('time-custom-row');
-      row.style.display = row.style.display === 'none' ? 'flex' : 'none';
-      if (row.style.display === 'flex') document.getElementById('custom-time-input').focus();
-    });
-
-    const setCustomTime = () => {
-      const val = parseInt(document.getElementById('custom-time-input').value);
-      if (!val || val < 1) return;
-      document.querySelectorAll('#time-presets .time-preset').forEach(b => b.classList.remove('active'));
-      document.getElementById('time-preset-add-btn').textContent = `${val} min`;
-      document.getElementById('time-preset-add-btn').classList.add('active');
-      this.sessionDuration = val;
-      document.getElementById('time-custom-row').style.display = 'none';
-      document.getElementById('custom-time-input').value = '';
+      const open = row.style.display === 'none';
+      button.closest('.time-presets').appendChild(row);
+      row.style.display = open ? 'flex' : 'none';
+      if (open) {
+        const input = document.getElementById('custom-time-input');
+        input.value = button.dataset.customMinutes || '';
+        input.focus();
+      }
       this._renderModePickerBottom(this.sessionMode);
     };
-    document.getElementById('custom-time-set').addEventListener('click', setCustomTime);
-    document.getElementById('custom-time-input').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') setCustomTime();
+    for (const id of ['time-preset-add-btn', 'danger-custom-time-btn']) {
+      const button = document.getElementById(id);
+      button.addEventListener('click', () => toggleCustomDuration(button));
+    }
+    document.getElementById('custom-time-set').addEventListener('click', () => this._applyCustomDuration());
+    document.getElementById('custom-time-input').addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        this._applyCustomDuration();
+      }
     });
 
 
@@ -1296,13 +1299,13 @@ const App = {
           this.sessionDuration = 0;
         } else if (isDanger) {
           const dangerActive = document.querySelector('#danger-time-presets .time-preset.active');
-          this.sessionDuration = parseInt(dangerActive?.dataset.minutes || 5);
+          this.sessionDuration = parseInt(dangerActive?.dataset.customMinutes || dangerActive?.dataset.minutes || 5);
         } else if (isDuel) {
           const duelActive = document.querySelector('#duel-duration-presets .time-preset.active');
           this.sessionDuration = parseInt(duelActive?.dataset.minutes || 10);
         } else {
           const normalActive = document.querySelector('#time-presets .time-preset.active');
-          this.sessionDuration = parseInt(normalActive?.dataset.minutes || 30);
+          this.sessionDuration = parseInt(normalActive?.dataset.customMinutes || normalActive?.dataset.minutes || 30);
         }
         this._applyTimerRestrictions();
         this._renderModePickerBottom(this.sessionMode);
@@ -1334,22 +1337,6 @@ const App = {
         this._renderModePickerBottom(this.sessionMode);
       });
     });
-    // Danger mode custom time "+" button (Pro only)
-    const dangerCustomBtn = document.getElementById('danger-custom-time-btn');
-    if (dangerCustomBtn) {
-      dangerCustomBtn.addEventListener('click', () => {
-        const isPro = this.user && this.user.plan === 'premium';
-        if (!isPro) {
-          this.toast('Custom danger timer is a Pro feature.', 'info');
-          this.openPricing();
-          return;
-        }
-        const row = document.getElementById('time-custom-row');
-        row.style.display = row.style.display === 'none' ? 'flex' : 'none';
-        if (row.style.display === 'flex') document.getElementById('custom-time-input').focus();
-      });
-    }
-
     // Death Timer presets (inactivity threshold for dangerous mode)
     document.querySelectorAll('#death-timer-presets .time-preset[data-seconds]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -3021,13 +3008,34 @@ const App = {
     }
   },
 
+  _applyCustomDuration() {
+    const input = document.getElementById('custom-time-input');
+    if (this.user?.plan !== 'premium' || !input.reportValidity()) return false;
+    const button = document.getElementById(this.sessionMode === 'dangerous' ? 'danger-custom-time-btn' : 'time-preset-add-btn');
+    button.closest('.time-presets').querySelector('.time-preset.active')?.classList.remove('active');
+    this.sessionDuration = input.valueAsNumber;
+    button.dataset.customMinutes = String(this.sessionDuration);
+    button.textContent = `Custom · ${this.sessionDuration} min`;
+    button.classList.add('active');
+    document.getElementById('time-custom-row').style.display = 'none';
+    this._renderModePickerBottom(this.sessionMode);
+    button.focus();
+    return true;
+  },
+
   openSessionModal() {
     this._pendingDocumentTitle = '';
     document.getElementById('session-modal').classList.add('active');
     document.getElementById('time-custom-row').style.display = 'none';
-    const addBtn = document.getElementById('time-preset-add-btn');
-    addBtn.textContent = '+';
-    addBtn.classList.remove('active');
+    for (const id of ['time-preset-add-btn', 'danger-custom-time-btn']) {
+      const button = document.getElementById(id);
+      delete button.dataset.customMinutes;
+      button.textContent = id === 'time-preset-add-btn' ? 'Custom' : '+';
+      button.classList.remove('active');
+    }
+    document.querySelectorAll('#danger-time-presets [data-minutes]').forEach(button => {
+      button.classList.toggle('active', button.dataset.minutes === '5');
+    });
     // Nothing is pre-chosen when the picker opens — the grid starts neutral
     // and the user has to actually pick a mode before it lights up.
     document.querySelectorAll('.mode-option').forEach(o => o.classList.remove('active'));
@@ -3153,6 +3161,12 @@ const App = {
   // fields exactly, driven by real duration/goal state.
   _renderModePickerBottom(mode) {
     if (!mode) return;
+    const group = document.getElementById('time-presets');
+    group.querySelectorAll('.time-preset').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.classList.contains('active')));
+    });
+    document.getElementById('time-preset-add-btn').setAttribute('aria-expanded',
+      String(mode === 'normal' && document.getElementById('time-custom-row').style.display !== 'none'));
     const goalEl = document.getElementById('mp-goal-line');
     const summaryEl = document.getElementById('mp-summary');
     if (goalEl) {
@@ -3656,46 +3670,18 @@ const App = {
 
   _applyTimerRestrictions() {
     const isPro = this.user && this.user.plan === 'premium';
-    // Normal mode presets: show all, but Pro-locked ones get badge for free users
-    document.querySelectorAll('#time-presets .time-preset[data-minutes]').forEach(btn => {
-      const mins = parseInt(btn.dataset.minutes);
-      btn.style.display = '';
-      btn.classList.remove('pro-locked');
-      // Remove old PRO indicators
-      const oldBadge = btn.querySelector('.timer-pro-badge');
-      if (oldBadge) oldBadge.remove();
-      const freeMinutes = [30, 45, 60];
-      if (!isPro && !freeMinutes.includes(mins)) {
-        btn.classList.add('pro-locked');
-        btn.style.position = 'relative';
-        btn.style.opacity = '0.7';
-        const badge = document.createElement('span');
-        badge.className = 'timer-pro-badge';
-        badge.style.cssText = 'position:absolute;top:-5px;right:-5px;font-size:7px;font-weight:700;background:var(--accent);color:#fff;padding:1px 3px;border-radius:4px;line-height:1.2';
-        badge.textContent = 'PRO';
-        btn.appendChild(badge);
-      } else {
-        btn.style.opacity = '';
+    document.querySelectorAll('#time-presets .time-preset').forEach(button => {
+      const locked = !isPro && !['30', '45', '60'].includes(button.dataset.minutes);
+      const badge = button.querySelector('.duration-pro');
+      if (locked && !badge) {
+        const label = document.createElement('span');
+        label.className = 'duration-pro';
+        label.textContent = 'Pro';
+        button.appendChild(label);
+      } else if (!locked) {
+        badge?.remove();
       }
     });
-    // Custom "+" button: show for all, badge for free
-    const addBtn = document.getElementById('time-preset-add-btn');
-    if (addBtn) {
-      addBtn.style.display = '';
-      const oldBadge = addBtn.querySelector('.timer-pro-badge');
-      if (oldBadge) oldBadge.remove();
-      if (!isPro) {
-        addBtn.style.position = 'relative';
-        addBtn.style.opacity = '0.7';
-        const badge = document.createElement('span');
-        badge.className = 'timer-pro-badge';
-        badge.style.cssText = 'position:absolute;top:-5px;right:-5px;font-size:7px;font-weight:700;background:var(--accent);color:#fff;padding:1px 3px;border-radius:4px;line-height:1.2';
-        badge.textContent = 'PRO';
-        addBtn.appendChild(badge);
-      } else {
-        addBtn.style.opacity = '';
-      }
-    }
     // Danger mode presets: all visible
     document.querySelectorAll('#danger-time-presets .time-preset[data-minutes]').forEach(btn => {
       btn.style.display = '';
@@ -3897,6 +3883,7 @@ const App = {
       return;
     }
     if (!this.sessionMode) return;
+    if (document.getElementById('time-custom-row')?.style.display === 'flex' && !this._applyCustomDuration()) return;
     // Duel mode hands straight off to the real matchmaking flow: close the
     // picker, land on the Duels view, and immediately start searching with
     // the duration chosen in the picker — matching "another window opens
@@ -8482,7 +8469,6 @@ const App = {
     // --- Small element locks: badge overlay + click → pricing ---
     const smallLocks = [
       { id: 'create-folder-btn', label: 'Folders' },
-      { id: 'time-preset-add-btn', label: 'Custom Timer' },
       { id: 'danger-custom-time-btn', label: 'Custom Timer' },
     ];
     smallLocks.forEach(({ id, label }) => {
