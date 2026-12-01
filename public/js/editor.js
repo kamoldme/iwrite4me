@@ -436,33 +436,33 @@ const Editor = {
       };
     });
 
-    // Font size +/- in format bar
-    const sizeDown = document.getElementById('fmt-size-down');
-    const sizeUp = document.getElementById('fmt-size-up');
-    if (sizeDown) sizeDown.onmousedown = (e) => { e.preventDefault(); this._changeFontSize(-1, 'fmt-size-label'); };
-    if (sizeUp) sizeUp.onmousedown = (e) => { e.preventDefault(); this._changeFontSize(1, 'fmt-size-label'); };
-
     const size = document.getElementById('fmt-size-label');
     const styles = document.getElementById('fmt-paragraph');
-    const restore = () => {
-      this.textarea.focus();
-      const range = this._formatRange;
-      if (range && this.textarea.contains(range.commonAncestorContainer)) {
-        const sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }
-    };
+    const restore = () => this._focusFormatRange();
     for (const control of [size, styles]) {
       control.onpointerdown = () => this._rememberFormatRange();
     }
-    size.onchange = () => {
-      const value = size.valueAsNumber;
+    for (const [id, delta] of [['fmt-size-down', -1], ['fmt-size-up', 1]]) {
+      const button = document.getElementById(id);
+      button.onmousedown = event => event.preventDefault();
+      button.onclick = () => { restore(); this._changeFontSize(delta); };
+    }
+    let committing = false;
+    const commitSize = () => {
+      if (committing) return;
+      committing = true;
+      const points = size.valueAsNumber;
       restore();
-      if (Number.isFinite(value)) this._setPointSize(value);
+      if (Number.isFinite(points)) this._setPointSize(points);
+      this.updateFormatButtons();
+      committing = false;
     };
+    size.onchange = commitSize;
     size.onkeydown = event => {
-      if (event.key === 'Enter') { event.preventDefault(); size.blur(); restore(); }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        commitSize();
+      }
     };
     styles.onchange = () => {
       const tag = styles.value;
@@ -470,6 +470,7 @@ const Editor = {
       document.execCommand('formatBlock', false, tag);
       this.updateFormatButtons();
     };
+    this.textarea.onfocusout = () => this._rememberFormatRange();
     this.textarea.addEventListener('input', this._finishPointSize, true);
     document.addEventListener('selectionchange', this._onSelectionChange);
   },
@@ -487,15 +488,59 @@ const Editor = {
     return node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
   },
 
+  _focusFormatRange() {
+    if (document.activeElement === this.textarea && this._selectionElement()) return;
+    const saved = this._formatRange?.cloneRange();
+    this.textarea.focus();
+    const sel = window.getSelection();
+    if (saved && this.textarea.contains(saved.commonAncestorContainer)) {
+      sel.removeAllRanges();
+      sel.addRange(saved);
+    } else if (!this._selectionElement()) {
+      sel.collapse(this.textarea, this.textarea.childNodes.length);
+    }
+  },
+
+  _selectedPointSize(range) {
+    const points = el => Math.round(parseFloat(getComputedStyle(el).fontSize) * .75 * 10) / 10;
+    if (range.collapsed) {
+      const node = range.startContainer;
+      if (node.nodeType === Node.TEXT_NODE) return points(node.parentElement);
+      const child = node.childNodes[Math.max(0, range.startOffset - 1)];
+      return points(child?.nodeType === Node.ELEMENT_NODE ? child : node);
+    }
+    const root = range.commonAncestorContainer;
+    if (root.nodeType === Node.TEXT_NODE) return points(root.parentElement);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let value = null;
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      if (!text.length || !range.intersectsNode(text) ||
+          (text === range.startContainer && range.startOffset === text.length) ||
+          (text === range.endContainer && range.endOffset === 0)) continue;
+      const next = points(text.parentElement);
+      if (value !== null && next !== value) return null;
+      value = next;
+    }
+    return value;
+  },
+
   _changeFontSize(direction) {
-    const element = this._selectionElement();
-    if (element) this._setPointSize(Math.round(parseFloat(getComputedStyle(element).fontSize) * .75) + direction);
+    const selection = window.getSelection();
+    if (!selection.rangeCount || !this._selectionElement()) return;
+    const range = selection.getRangeAt(0);
+    const start = range.startContainer;
+    const first = start.nodeType === Node.TEXT_NODE ? start.parentElement : start;
+    const base = this._pendingPointSize ?? this._selectedPointSize(range)
+      ?? Math.round(parseFloat(getComputedStyle(first).fontSize) * .75);
+    this._setPointSize(base + direction);
   },
 
   _setPointSize(points) {
     const element = this._selectionElement();
     if (!element || !this.textarea.isContentEditable) return;
-    this._pendingPointSize = Math.min(96, Math.max(6, points));
+    if (!Number.isFinite(points)) return;
+    this._pendingPointSize = Math.round(Math.min(400, Math.max(1, points)) * 10) / 10;
+    this._pointSizeCaret = window.getSelection().getRangeAt(0).cloneRange();
     // Reserve one native size as a transient marker. A collapsed selection
     // produces the marker on the next keystroke. Preserve legacy size-7 text.
     this.textarea.querySelectorAll('font[size="7"]').forEach(font => {
@@ -505,6 +550,7 @@ const Editor = {
     document.execCommand('styleWithCSS', false, false);
     document.execCommand('fontSize', false, '7');
     this._finishPointSize();
+    this.updateFormatButtons();
   },
 
   _finishPointSize() {
@@ -514,21 +560,28 @@ const Editor = {
       font.removeAttribute('size');
       font.style.fontSize = Editor._pendingPointSize + 'pt';
     }
-    if (fonts.length) Editor._pendingPointSize = null;
+    if (fonts.length) { Editor._pendingPointSize = null; Editor._pointSizeCaret = null; }
   },
 
   _onSelectionChange() {
-    Editor._rememberFormatRange();
+    const caret = Editor._pointSizeCaret;
+    const sel = window.getSelection();
+    if (Editor._pendingPointSize && caret && Editor._selectionElement() &&
+        (!sel.isCollapsed || sel.focusNode !== caret.startContainer || sel.focusOffset !== caret.startOffset)) {
+      Editor._pendingPointSize = null;
+      Editor._pointSizeCaret = null;
+    }
     Editor.updateFormatButtons();
   },
 
   updateFormatButtons() {
     const element = this._selectionElement();
     if (!element) return;
-    const points = Math.round(parseFloat(getComputedStyle(element).fontSize) * .75 * 10) / 10;
+    this._rememberFormatRange();
+    const points = this._pendingPointSize ?? this._selectedPointSize(window.getSelection().getRangeAt(0));
     const size = document.getElementById('fmt-size-label');
-    if (document.activeElement !== size) size.value = this._pendingPointSize || points;
-    document.getElementById('sel-size-label').textContent = this._pendingPointSize || points;
+    if (document.activeElement !== size) size.value = points ?? '';
+    document.getElementById('sel-size-label').textContent = points ?? '–';
     document.getElementById('fmt-paragraph').value = element.closest('h1,h2,h3,h4,blockquote')?.localName || 'p';
     document.querySelectorAll('.fmt-btn[data-command]').forEach(btn => {
       try { btn.classList.toggle('active', document.queryCommandState(btn.dataset.command)); } catch {}
@@ -680,6 +733,11 @@ const Editor = {
           return;
         }
       }
+    }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && ['Period', 'Comma'].includes(e.code)) {
+      e.preventDefault();
+      Editor._changeFontSize(e.code === 'Period' ? 1 : -1);
+      return;
     }
     // Keyboard shortcuts for formatting
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
@@ -1986,8 +2044,10 @@ const Editor = {
   },
 
   exitEditMode() {
+    this.textarea.onfocusout = null;
     document.removeEventListener('selectionchange', this._onSelectionChange);
     this.textarea.removeEventListener('input', this._finishPointSize, true);
+    this._pointSizeCaret = null;
     this._formatRange = null;
     this._pendingPointSize = null;
     this.isEditing = false;
@@ -2098,7 +2158,7 @@ const Editor = {
           }
           document.execCommand('formatBlock', false, btn.dataset.value);
         } else if (cmd === 'fontSize') {
-          Editor._changeFontSize(parseInt(btn.dataset.value), 'sel-size-label');
+          Editor._changeFontSize(Number(btn.dataset.value));
         } else {
           document.execCommand(cmd, false, null);
         }
@@ -2859,6 +2919,7 @@ const Editor = {
     window.removeEventListener('focus', this.onWindowFocus);
     window.removeEventListener('beforeunload', this._onBeforeUnload);
     clearInterval(this._focusCheckInterval);
+    this.textarea.onfocusout = null;
     document.removeEventListener('selectionchange', this._onSelectionChange);
     document.getElementById('formatting-toolbar').style.display = 'none';
     document.getElementById('selection-popup').style.display = 'none';
@@ -2867,6 +2928,7 @@ const Editor = {
     const limitEl = document.getElementById('word-limit-indicator');
     if (limitEl) limitEl.style.display = 'none';
     this.stopAudio();
+    this._pointSizeCaret = null;
     this._formatRange = null;
     this._pendingPointSize = null;
     this.textarea.removeEventListener('input', this._finishPointSize, true);
