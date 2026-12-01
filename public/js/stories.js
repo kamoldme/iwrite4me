@@ -191,11 +191,9 @@
       return mine.filter(story => ['draft', 'changes_requested', 'rejected'].includes(story.status));
     },
 
-    renderFeedStoryCard(story, isHero) {
-      const tag = isHero ? 'article class="story-hero-card"' : 'article class="story-feed-item"';
-      const closeTag = 'article';
+    renderFeedStoryCard(story) {
       return `
-        <${tag} data-story-id="${story.id}">
+        <article class="story-feed-item" data-story-id="${story.id}">
           <div class="story-feed-item-head">
             ${this.renderStoryAuthor(story)}
           </div>
@@ -210,7 +208,7 @@
             ${this.renderMetric('heart', story.likeCount, { active: story.likedByMe })}
             ${this.renderMetric('comment', story.commentCount)}
           </div>
-        </${closeTag}>
+        </article>
       `;
     },
 
@@ -309,7 +307,7 @@
         const readMoreBtn = this._storyHasMore
           ? `<button id="stories-read-more" class="btn stories-read-more-btn">Read more stories (${this._storyTotal - this.storyList.length} remaining)</button>`
           : '';
-        feedEl.innerHTML = `<div class="stories-list">${this.renderFeedStoryCard(hero, true)}${rest.map(s => this.renderFeedStoryCard(s, false)).join('')}</div>${readMoreBtn}`;
+        feedEl.innerHTML = `<div class="stories-list">${this.renderFeedStoryCard(hero)}${rest.map(s => this.renderFeedStoryCard(s)).join('')}</div>${readMoreBtn}`;
       } else {
         feedEl.innerHTML = `<div class="stories-mine-list">${list.map(story => this.renderMyStoryCard(story)).join('')}</div>`;
       }

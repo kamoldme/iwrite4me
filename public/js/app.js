@@ -208,16 +208,10 @@ const App = {
           entry.id = 'writing-entry';
           entry.classList.add('guest-completion');
           entry.replaceChildren(document.getElementById('guest-completion-template').content.cloneNode(true));
-          if (text) {
-            entry.querySelector('.guest-draft-summary h2').textContent = trial.title?.trim() || 'Untitled draft';
-            entry.querySelector('.guest-draft-summary p').textContent = text.length > 240 ? text.slice(0, 240).trimEnd() + '…' : text;
-          } else {
-            entry.querySelector('.guest-draft-summary').remove();
-            entry.querySelector('.guest-save-note').textContent = 'You can start another 30-minute writing session whenever you’re ready.';
-            entry.querySelector('.guest-restart-note').remove();
-          }
+          if (!text) entry.querySelector('.guest-save-note').textContent = 'You can start another 30-minute session, or create an account to save future drafts.';
           const restart = entry.querySelector('.guest-restart');
-          restart.addEventListener('click', () => {
+          restart.addEventListener('click', async () => {
+            if (text && !await this.showConfirm('Start another session and replace the draft on this device?')) return;
             restart.disabled = true;
             restart.textContent = 'Starting…';
             this.startGuestTrial(trial.token);
@@ -7448,16 +7442,12 @@ const App = {
       if (requests.length > 0) {
         reqSection.style.display = 'block';
         document.getElementById('friend-requests-list').innerHTML = requests.map(r => `
-          <div class="doc-card" style="margin-bottom:8px">
-            <div class="doc-card-info">
-              <h4>${this.escapeHtml(r.name)}</h4>
-              <div class="doc-card-meta"><span>${r.email}</span><span>Level ${this.calcXPLevel(r.xp || 0).level}</span></div>
-            </div>
-            <div class="doc-card-actions">
+          <div class="friend-request-row">
+            <span aria-hidden="true" class="friend-initial">${this.escapeHtml(Array.from(r.name || '?')[0])}</span>
+            <div class="friend-request-identity"><strong>${this.escapeHtml(r.name)}</strong><small>${this.escapeHtml(r.username ? '@' + r.username : r.email || '')}</small></div>
+            <div class="friend-request-actions">
               <button class="btn btn-small btn-primary" onclick="App.acceptRequest('${r.id}')">Accept</button>
-              <button class="doc-action-btn delete" onclick="App.rejectRequest('${r.id}')" title="Decline">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
+              <button class="btn btn-small btn-ghost" onclick="App.rejectRequest('${r.id}')">Decline</button>
             </div>
           </div>`).join('');
       } else {
@@ -7513,7 +7503,7 @@ const App = {
       if (kickerEl) kickerEl.textContent = data.total ? `${data.total} writer${data.total === 1 ? '' : 's'}` : 'See how your friends are progressing.';
 
       if (data.total === 0) {
-        container.innerHTML = `<div class="empty-state"><p>Add friends by their email above to see their progress alongside yours.</p></div>`;
+        container.innerHTML = `<div class="friend-address-empty"><div aria-hidden="true" class="friend-address-art">✎</div><strong>No friends yet</strong><p>Add a writer by username or email.</p><button type="button" class="btn btn-primary friend-empty-add">Add a friend</button></div>`;
         return;
       }
 
@@ -8294,8 +8284,9 @@ const App = {
       ...completed.slice(0, 25).map(d => ({ ...d, _failed: false, _adminDeactivated: false })),
       ...failed.slice(0, 10).map(d => ({ ...d, _failed: true, _adminDeactivated: false })),
       ...adminDeactivated.slice(0, 10).map(d => ({ ...d, _failed: false, _adminDeactivated: true }))
-    ].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    ].sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
 
+    let lastMonth = '';
     document.getElementById('history-sessions').innerHTML = allSessions.length === 0
       ? '<p style="text-align:center;color:var(--text-muted);padding:20px">No sessions yet</p>'
       : allSessions.map(d => {
@@ -8319,7 +8310,11 @@ const App = {
 
           const statusTag = d._adminDeactivated ? adminTag : d._failed ? failReason : modeTag;
 
-          return `<div class="session-entry${d._failed ? ' failed-entry' : ''}${d._adminDeactivated ? ' admin-deactivated-entry' : ''}">
+          const date = new Date(d.updatedAt || d.createdAt);
+          const month = Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
+          const divider = month !== lastMonth ? `<h4 class="history-month">${month}</h4>` : '';
+          lastMonth = month;
+          return `${divider}<div class="session-entry${d._failed ? ' failed-entry' : ''}${d._adminDeactivated ? ' admin-deactivated-entry' : ''}">
             <div>
               <div style="font-weight:600;color:var(--text-primary);font-size:13px">${this.escapeHtml(d.title)}${statusTag}</div>
               <div style="color:var(--text-muted);font-size:11px;margin-top:3px">${this.formatDate(d.updatedAt)}${d._failed && !failReason ? '&nbsp;· Failed' : ''}${d._adminDeactivated ? '&nbsp;· Admin action' : ''}</div>
@@ -9861,22 +9856,22 @@ const App = {
         list.innerHTML = '<div class="empty-state"><p>No tickets yet. Submit one above!</p></div>';
         return;
       }
-      list.innerHTML = tickets.map(t => {
+      list.innerHTML = tickets.map((t, index) => {
         const statusClass = t.status === 'open' ? 'open' : t.status === 'replied' ? 'replied' : 'closed';
         return `
-        <div class="ticket">
-          <div class="ticket-row">
+        <details class="ticket" ${index === 0 ? 'open' : ''}>
+          <summary class="ticket-row">
             <span class="ticket-type ticket-type--${t.type}">${t.type}</span>
             <strong class="ticket-subject">${this._esc(t.subject)}</strong>
             <span class="ticket-meta">
               <span class="ticket-date">${this.formatDateFull(t.createdAt)}</span>
               <span class="ticket-status ticket-status--${statusClass}">${t.status}</span>
             </span>
-          </div>
+          </summary>
           <p class="ticket-body">${this._esc(t.message)}</p>
           ${t.image && t.image.base64 ? `<div class="ticket-image-wrap"><img class="ticket-image-user" src="data:${this._esc(t.image.mime || 'image/png')};base64,${t.image.base64}" onclick="App.openSupportLightbox(this.src)" alt="Attachment"></div>` : ''}
           ${t.adminReply ? `<div class="ticket-reply"><span class="ticket-reply-label">Reply</span> ${this._esc(t.adminReply)}</div>` : ''}
-        </div>`;
+        </details>`;
       }).join('');
     } catch {
       list.innerHTML = '<div class="empty-state"><p>Failed to load tickets.</p></div>';
@@ -9966,7 +9961,7 @@ const App = {
   },
 
   async submitSupportTicket() {
-    const type = document.getElementById('support-type').value;
+    const type = document.querySelector('input[name="support-type"]:checked').value;
     const subject = document.getElementById('support-subject').value.trim();
     const message = document.getElementById('support-message').value.trim();
     if (!subject || !message) {

@@ -102,20 +102,25 @@
     const left = view.querySelector('.friends-left'), activity = view.querySelector('.friends-right');
     left.id = 'workspace-friends-directory'; activity.id = 'workspace-friends-activity';
     left.classList.add('workspace-panel'); activity.classList.add('workspace-panel');
-    left.prepend(make('h2', 'friends-panel-title', 'Friends and requests'));
+    left.prepend(make('h2', 'friends-panel-title', 'Friends'));
+    activity.prepend($('friend-requests-section'));
     view.querySelector('.friends-header').append($('friends-add-toggle-btn'));
     const body = view.querySelector('.friends-split-layout'); body.replaceChildren(left, activity);
     view.append($('friends-add-row'), box('workspace-friends-layout', [body]));
-    const syncEmpty = () => {
-      const p = $('friends-list').querySelector('.empty-state p');
-      if (p?.textContent.includes('by their email above')) p.innerHTML = '<strong>No friends yet</strong><span>Use Add a friend at the top right to connect with another writer.</span>';
-    };
-    new MutationObserver(syncEmpty).observe($('friends-list'), { childList: true, subtree: true, characterData: true }); syncEmpty();
+    $('friends-list').addEventListener('click', event => {
+      if (!event.target.closest('.friend-empty-add')) return;
+      if ($('friends-add-row').style.display === 'none') $('friends-add-toggle-btn').click();
+      $('friend-email-input').focus();
+    });
   }
   function profile(id, prefix) {
     const view = $(id); view.classList.add('workspace-v2', 'workspace-profile');
     const header = view.querySelector('.up-header');
     const identity = box('workspace-profile-identity', [$(prefix + '-avatar'), header.querySelector('.up-header-info'), header.querySelector('.up-actions'), $(prefix + '-stats')], 'aside');
+    const bio = $(prefix + '-bio');
+    const byline = box('profile-byline', [$(prefix + '-avatar'), identity.querySelector('.up-header-info')]);
+    identity.prepend(byline);
+    byline.after(bio);
     const content = box('workspace-profile-main', [view.querySelector('.up-tabs'), view.querySelector('.up-tab-content')]);
     header.remove(); view.append(box('workspace-profile-layout', [identity, content]));
   }
@@ -150,17 +155,7 @@
   }
   function privacy() {
     const view = $('view-help'); view.classList.add('workspace-v2');
-    const article = view.querySelector('.privacy-document'), body = view.querySelector('.privacy-document-scroll');
-    const nav = make('nav', 'workspace-policy-nav'); nav.setAttribute('aria-label', 'Privacy policy contents'); nav.append(make('h2', '', 'On this page'));
-    [...body.querySelectorAll('section')].forEach((section, i) => {
-      section.id = `workspace-policy-${i + 1}`; const a = make('button', '', section.querySelector('h2').textContent.replace(/^\d+\.\s*/, ''));
-      a.type = 'button'; if (i === 0) a.setAttribute('aria-current', 'location');
-      a.addEventListener('click', () => {
-        nav.querySelectorAll('button').forEach(b => b.removeAttribute('aria-current')); a.setAttribute('aria-current', 'location');
-        section.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      }); nav.append(a);
-    });
-    article.append(box('workspace-policy-layout', [nav, body]));
+
   }
   // Replace the subscription-history emoji with the existing history icon style.
   const historyIcon = $('sub-history-btn')?.querySelector('span');

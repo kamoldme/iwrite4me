@@ -30,7 +30,7 @@ const WritingClipboard = {
       // Only a reference leaves the tab. A later copy from another app replaces it.
       event.clipboardData.setData(internalType, id);
       if (event.type === 'cut' && editor.isContentEditable) document.execCommand('delete');
-      App.toast('Copied inside iWrite', 'success');
+      App.toast('Copied', 'success');
     };
     // Read-only documents can dispatch copy at the document body.
     for (const type of ['copy', 'cut']) document.addEventListener(type, capture);

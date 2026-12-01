@@ -41,7 +41,7 @@
   }
   function renderActivity() {
     if (App.user?.username === 'staging_preview') marker.textContent = 'Staging preview · Sample account data';
-    const length = Number($('glow-range').value) === 30 ? 30 : 7;
+    const length = Number($('glow-range').querySelector('[aria-pressed=true]').dataset.days);
     activityDays = Array.from({ length }, (_, i) => {
       const date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - length + 1 + i);
       return { date, words: 0 };
@@ -134,7 +134,12 @@
   new MutationObserver(syncVisibility).observe(view, { attributes: true, attributeFilter: ['style', 'class'] });
   new MutationObserver(renderGoal).observe(view.querySelector('.td-progress-count'), { childList: true, subtree: true, characterData: true });
   new MutationObserver(renderActivity).observe($('heatmap-grid'), { childList: true });
-  $('glow-range').addEventListener('change', renderActivity);
+  $('glow-range').addEventListener('click', event => {
+    const choice = event.target.closest('[data-days]');
+    if (!choice) return;
+    for (const button of choice.parentElement.children) button.setAttribute('aria-pressed', String(button === choice));
+    renderActivity();
+  });
   window.addEventListener('focus', renderGoal);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renderGoal(); });
   // Refresh the local day boundary without animating or polling the server.
