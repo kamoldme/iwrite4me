@@ -217,8 +217,8 @@ body.glow-dashboard #editor-container #editor-textarea { font-size: 11pt; line-h
 #editor-textarea h3 { font-size: 16pt; }
 #editor-textarea h4 { font-size: 14pt; }
 #editor-textarea :is(h1,h2,h3,h4) { line-height: 1.2; margin: 12pt 0 6pt; }
-/* Closed app drawers can still be sliding offscreen as the reader opens. */
-body:has(#editor-container.active #editor-textarea[contenteditable="false"])
+/* Closed dashboard drawers must disappear as soon as a session opens. */
+body:has(#editor-container.active)
   :is(#sub-history-modal, #history-modal):not(.active) { visibility: hidden; }
 /* Saved sessions share the editor's tab fonts and rich text. The reading
    measure and paragraph rhythm only apply while the document is read-only. */
