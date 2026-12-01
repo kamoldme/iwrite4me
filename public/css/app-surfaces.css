@@ -159,6 +159,63 @@ body.glow-dashboard #view-documents .workspace-library-tools :is(#session-search
 #all-docs .first-draft-invitation p { margin: 10px 0 18px; color: var(--ui-muted); }
 #all-docs .first-draft-invitation img { width: clamp(82px, 16vw, 166px); max-width: 32%; height: auto; flex: none; }
 
+#all-docs .empty-manuscript-folder {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 239px;
+  gap: clamp(16px, 4vw, 36px);
+  padding: 32px 20px;
+  border: 1px solid var(--ui-edge);
+  border-radius: 12px;
+  background: var(--ui-surface);
+}
+.empty-manuscript-folder h2 {
+  margin: 0;
+  font: 500 clamp(23px, 3vw, 29px)/1.15 Georgia, serif;
+  letter-spacing: -.02em;
+  color: var(--ui-ink);
+}
+.empty-manuscript-folder p {
+  margin: 9px 0 19px;
+  color: var(--ui-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.ruled-folder {
+  position: relative;
+  isolation: isolate;
+  flex: 0 0 auto;
+  width: clamp(72px, 12vw, 112px);
+  aspect-ratio: 112 / 86;
+  --folder-edge: color-mix(in srgb, var(--ui-accent) 32%, var(--ui-edge));
+}
+.ruled-folder::before, .ruled-folder::after, .ruled-folder > span {
+  content: "";
+  position: absolute;
+  border: 1px solid var(--folder-edge);
+  border-radius: 4px;
+}
+.ruled-folder::before {
+  inset: 15% 7% 5% 1%;
+  transform: rotate(-7deg);
+  background: var(--ui-selected);
+}
+.ruled-folder > span {
+  inset: 2% 15% 14%;
+  transform: rotate(4deg);
+  background: repeating-linear-gradient(var(--ui-field) 0 9px, var(--ui-edge) 9px 10px);
+}
+.ruled-folder::after {
+  inset: 34% 0 0 3%;
+  transform: skew(-6deg) rotate(-2deg);
+  background: var(--ui-selected);
+}
+@media (max-width: 520px) {
+  #all-docs .empty-manuscript-folder { min-height: 180px; padding: 24px 16px; }
+}
+
 /* Session manuscripts. Folders have their own navigation and drag targets. */
 body.glow-dashboard .app-container #view-documents[data-library-layout] #all-docs .doc-card.manuscript {
   --paper-inset: clamp(16px, 1.6vw, 24px);

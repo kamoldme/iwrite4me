@@ -338,7 +338,6 @@ html.dark .sidebar-bg-illustration { filter: invert(1) hue-rotate(180deg) bright
    the same width itself via margin-left, tracking the rail's collapsed
    width rather than the old flat legacy margin-left:260px. */
 .main-content {
-  margin-left: var(--sidebar-w) !important;
   transition: margin-left .28s cubic-bezier(.4,0,.2,1);
   overflow: hidden;
   background: var(--bg-primary);
@@ -351,7 +350,10 @@ html.dark .sidebar-bg-illustration { filter: invert(1) hue-rotate(180deg) bright
   position: relative;
   z-index: 1;
 }
-.app-container.sidebar-collapsed .main-content { margin-left: var(--sidebar-w-collapsed) !important; }
+@media (min-width: 769px) {
+  .main-content { margin-left: var(--sidebar-w) !important; }
+  .app-container.sidebar-collapsed .main-content { margin-left: var(--sidebar-w-collapsed) !important; }
+}
 
 .sidebar-nav { display: flex; flex-direction: column; gap: 2px; padding: 10px; }
 .sidebar-nav-item {

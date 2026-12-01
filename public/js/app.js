@@ -2811,14 +2811,23 @@ const App = {
         container.querySelector('button').onclick = () => this.openSessionModal();
         return;
       }
-      // Inside a folder, say "No documents in this folder"
-      const emptyMsg = this.currentFolder
-        ? { title: 'No documents in this folder', sub: 'Move documents here or start a new session.' }
-        : { title: 'No documents yet', sub: 'Start a new writing session to create your first document.' };
+      if (containerId === 'all-docs' && this.currentFolder) {
+        container.innerHTML = `
+          <section class="empty-manuscript-folder" aria-labelledby="empty-folder-title">
+            <span class="ruled-folder" aria-hidden="true"><span></span></span>
+            <div>
+              <h2 id="empty-folder-title">This folder is empty</h2>
+              <p>Move a draft here from All sessions.</p>
+              <button class="btn btn-primary btn-small" type="button">Start writing</button>
+            </div>
+          </section>`;
+        container.querySelector('button').onclick = () => this.openSessionModal();
+        return;
+      }
       container.innerHTML = `
         <div class="empty-state">
-          <h3>${emptyMsg.title}</h3>
-          <p>${emptyMsg.sub}</p>
+          <h3>No documents yet</h3>
+          <p>Start a new writing session to create your first document.</p>
           <button class="btn btn-primary btn-small" onclick="App.openSessionModal()">Start writing</button>
         </div>`;
       return;
