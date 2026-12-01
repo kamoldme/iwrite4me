@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 
-test('guest previews enforce a weekly IP limit and claim exactly once without using account quota', { skip: process.env.RUN_GUEST_DB_TESTS !== '1' }, async () => {
+test('guest previews can start repeatedly from one IP and claim exactly once without using account quota', { skip: process.env.RUN_GUEST_DB_TESTS !== '1' }, async () => {
   assert.equal(process.env.STAGING_MODE, '1');
   const express = require('express');
   const jwt = require('jsonwebtoken');
@@ -17,19 +17,25 @@ test('guest previews enforce a weekly IP limit and claim exactly once without us
   const user = crypto.randomUUID();
   const other = crypto.randomUUID();
   const ip = `198.18.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 254) + 1}`;
-  const request = async (path, body, id, forwarded = ip, cfAddress) => {
-    const headers = { 'content-type': 'application/json', 'x-forwarded-for': forwarded };
-    if (cfAddress) headers['cf-connecting-ip'] = cfAddress;
+  const request = async (path, body, id) => {
+    const headers = { 'content-type': 'application/json', 'x-forwarded-for': ip };
     if (id) headers.authorization = `Bearer ${jwt.sign({ id, role: 'user' }, process.env.JWT_SECRET)}`;
     const response = await fetch(url + path, { method: 'POST', headers, body: JSON.stringify(body) });
     return { status: response.status, data: await response.json() };
   };
   let documentId;
+  const tokenHashes = [];
   try {
     for (const id of [user, other]) await pool.query('INSERT INTO users (id, data) VALUES ($1, $2)', [id, JSON.stringify({ id, plan: 'free' })]);
     const starts = await Promise.all([request('/start', {}), request('/start', {})]);
-    assert.deepEqual(starts.map(r => r.status).sort(), [201, 429]);
-    const token = starts.find(r => r.status === 201).data.token;
+    starts.push(await request('/start', {}));
+    assert.deepEqual(starts.map(r => r.status), [201, 201, 201]);
+    const tokens = starts.map(r => r.data.token);
+    assert.equal(new Set(tokens).size, 3);
+    for (const token of tokens) tokenHashes.push(crypto.createHash('sha256').update(token).digest('hex'));
+    const { rows } = await pool.query('SELECT DISTINCT document_id FROM guest_trial_claims WHERE token_hash = ANY($1::text[])', [tokenHashes]);
+    assert.equal(rows.length, 3);
+    const token = tokens[0];
     const first = await request('/claim', { token, title: 'Test', content: '<p>My draft</p><script>alert(1)</script>' }, user);
     assert.equal(first.status, 201);
     documentId = first.data.id;
@@ -45,22 +51,9 @@ test('guest previews enforce a weekly IP limit and claim exactly once without us
     assert.equal(account.totalWords, 2);
     assert.equal(account.totalSessions, 1);
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM session_daily_usage WHERE user_id = $1', [user])).rows[0].n, 0);
-    // Different visitors behind the same Cloudflare edge must not share a limit.
-    const suffix = crypto.randomInt(1, 65534);
-    const cfAddress1 = `198.19.${suffix >> 8}.${suffix & 255}`;
-    const cfAddress2 = `198.20.${suffix >> 8}.${suffix & 255}`;
-    const cf1 = await request('/start', {}, null, '104.16.0.1', cfAddress1);
-    const cf2 = await request('/start', {}, null, '104.16.0.1', cfAddress2);
-    assert.equal(cf1.status, 201);
-    assert.equal(cf2.status, 201);
-    assert.equal((await request('/start', {}, null, '104.16.0.1', cfAddress1)).status, 429);
-    assert.equal((await request('/start', {}, null, '104.16.0.1')).status, 503);
-    const networkKey = crypto.createHmac('sha256', process.env.GUEST_TRIAL_IP_SECRET || process.env.JWT_SECRET).update(ip).digest('hex');
-    await pool.query("UPDATE guest_trial_limits SET started_at = NOW() - INTERVAL '7 days 1 minute' WHERE ip_hash = $1", [networkKey]);
-    assert.equal((await request('/start', {})).status, 201);
   } finally {
     if (documentId) await pool.query('DELETE FROM documents WHERE id = $1', [documentId]);
-    await pool.query('DELETE FROM guest_trial_claims WHERE claimed_by = $1', [user]);
+    await pool.query('DELETE FROM guest_trial_claims WHERE token_hash = ANY($1::text[])', [tokenHashes]);
     await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [[user, other]]);
     await new Promise(resolve => server.close(resolve));
     await pool.end();

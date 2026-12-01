@@ -4,43 +4,23 @@ const { v4: uuid } = require('uuid');
 const { pool } = require('../utils/storage');
 const { authenticate } = require('../middleware/auth');
 const { sanitizeDocumentHtml, wordCountFromHtml } = require('../utils/sanitize-html');
-const { cloudflareVisitor, isCloudflareEdge } = require('../utils/live-map');
 const router = express.Router();
 
 const hashToken = token => crypto.createHash('sha256').update(token).digest('hex');
 const validToken = token => typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);
 const sessionFonts = new Set(['sans', 'serif', 'mono', 'georgia', 'garamond', 'courier', 'dyslexic', 'fraunces', 'palatino', 'nunito', 'instrument', 'grotesk']);
 
-// A rolling seven-day limit, enforced in PostgreSQL across app instances.
-// Store a keyed digest instead of the visitor's IP address.
-router.post('/start', async (req, res) => {
-  const secret = process.env.GUEST_TRIAL_IP_SECRET || process.env.JWT_SECRET;
-  if (!secret || !req.ip) return res.status(503).json({ error: 'Writing preview is temporarily unavailable.' });
-  // Use Cloudflare's visitor header only when the proxy-reported peer belongs
-  // to a known Cloudflare range. Otherwise use Express's trusted-proxy IP.
-  const visitor = cloudflareVisitor(req);
-  if (!visitor && isCloudflareEdge(req.ip)) return res.status(503).json({ error: 'Writing preview is temporarily unavailable.' });
-  const visitorIp = visitor?.address || String(req.ip).replace(/^::ffff:/, '');
-  const ipHash = crypto.createHmac('sha256', secret).update(visitorIp).digest('hex');
+router.post('/start', async (_req, res) => {
   const token = crypto.randomBytes(32).toString('hex');
   let client;
   try {
     client = await pool.connect();
     await client.query('BEGIN');
-    // Prune expired claim tokens and inactive network identifiers as the
-    // service is used; no draft text is stored in these tables.
+    // Let the previous release’s IP digests expire on their original schedule.
     await client.query("DELETE FROM guest_trial_claims WHERE expires_at < NOW()");
     await client.query("DELETE FROM guest_trial_limits WHERE started_at < NOW() - INTERVAL '7 days'");
-    const result = await client.query(`INSERT INTO guest_trial_limits (ip_hash, started_at)
-      VALUES ($1, NOW()) ON CONFLICT (ip_hash) DO UPDATE SET started_at = NOW()
-      WHERE guest_trial_limits.started_at <= NOW() - INTERVAL '7 days'
-      RETURNING started_at`, [ipHash]);
-    if (!result.rowCount) {
-      await client.query('ROLLBACK');
-      return res.status(429).json({ code: 'GUEST_WEEKLY_LIMIT', error: 'This IP address has already used its free guest session. Each IP address gets one session every seven days.' });
-    }
-    await client.query(`INSERT INTO guest_trial_claims (token_hash, document_id, started_at, expires_at)
-      VALUES ($1, $2, $3, NOW() + INTERVAL '30 days')`, [hashToken(token), uuid(), result.rows[0].started_at]);
+    const result = await client.query(`INSERT INTO guest_trial_claims (token_hash, document_id, started_at, expires_at)
+      VALUES ($1, $2, NOW(), NOW() + INTERVAL '30 days') RETURNING started_at`, [hashToken(token), uuid()]);
     await client.query('COMMIT');
     res.status(201).json({ token, startedAt: result.rows[0].started_at });
   } catch (error) {

@@ -189,9 +189,8 @@ const App = {
     }).catch(() => {});
   },
 
-  async startGuestTrial() {
-    // The existing app is desktop-only. Do not consume the weekly preview on
-    // a screen where the app's mobile gate prevents the writer from using it.
+  async startGuestTrial(replaceToken = null) {
+    // Guest writing uses the same desktop editor as signed-in sessions.
     if (window.matchMedia('(max-width: 768px)').matches) return;
     let trial;
     try {
@@ -199,19 +198,24 @@ const App = {
       const expired = trial && Date.now() >= Date.parse(trial.startedAt) + 30 * 60 * 1000;
       if (trial && (trial.readyToClaim || expired)) {
         const text = new DOMParser().parseFromString(trial.content || '', 'text/html').body.textContent;
-        if (text.trim()) {
+        if (text.trim() && trial.token !== replaceToken) {
           trial.readyToClaim = true;
           localStorage.setItem('iwrite_guest_trial', JSON.stringify(trial));
           const entry = document.getElementById('writing-entry') || document.body.appendChild(document.createElement('main'));
           entry.id = 'writing-entry';
-          entry.innerHTML = '<h1>Your guest session has ended</h1><p>Your draft is still on this device.</p><p><a href="/register?guest=save">Save your draft to an account</a></p>';
+          entry.innerHTML = '<h1>Your guest session has ended</h1><p>Your draft is still on this device.</p><p><a href="/register?guest=save">Sign up</a> or <a href="/login?guest=save">log in</a> to save it. Starting another session replaces this draft.</p><button type="button" class="btn btn-primary">Start another session</button>';
+          const restart = entry.querySelector('button');
+          restart.addEventListener('click', () => {
+            restart.disabled = true;
+            this.startGuestTrial(trial.token);
+          });
           document.documentElement.classList.remove('app-loading');
           return;
         }
         trial = null;
       }
       if (!trial) {
-        // Verify storage before consuming the visitor's weekly allowance.
+        // Check that this browser can keep the draft before opening the editor.
         localStorage.setItem('iwrite_guest_storage_check', '1');
         localStorage.removeItem('iwrite_guest_storage_check');
         trial = await API.request('/guest-trial/start', { method: 'POST', body: '{}' });

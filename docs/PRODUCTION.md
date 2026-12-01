@@ -30,4 +30,4 @@ The 3-month and 6-month prices remain USD 4.99 and USD 8.99. Local-payment amoun
 
 Unit/browser-logic tests run with the command above. Database integration tests are opt-in with `RUN_STAGING_DB_TESTS=1` and `STAGING_MODE=1`; they assert that the database is `iwrite_staging`. Use only the isolated staging database and test-only service credentials. The database suite must never point at production.
 
-After deployment, verify `/api/version`, `/api/health`, the landing and dashboard pricing, and the new container's checkout Price ID. Confirm the guest editor, draft preservation and account saving against staging first; avoid consuming a visitor's live weekly allowance for routine monitoring. The reconciliation also compares application file hashes with the running production snapshot.
+After deployment, verify `/api/version`, `/api/health`, the landing and dashboard pricing, and the new container's checkout Price ID. Confirm the guest editor, draft preservation and account saving against staging first. The reconciliation also compares application file hashes with the running production snapshot.
