@@ -20,19 +20,11 @@
 .aristotle-tour-no-target .aristotle-tour-spotlight { display: none; }
 .aristotle-tour-spotlight {
   position: absolute;
+  inset: 0 auto auto 0;
   pointer-events: none;
   border: 2px solid var(--ui-accent);
   border-radius: 10px;
   box-shadow: 0 0 0 150vmax rgb(13 25 18 / .7);
-}
-.aristotle-tour-pointer {
-  position: absolute;
-  right: -9px;
-  bottom: -11px;
-  width: 15px;
-  height: 20px;
-  background: var(--ui-accent);
-  clip-path: polygon(8% 0, 98% 63%, 64% 69%, 77% 96%, 60% 100%, 46% 73%, 20% 94%);
 }
 .aristotle-tour-card {
   position: absolute;
@@ -79,7 +71,13 @@
 .aristotle-tour-actions [data-tour-action="next"]:hover { background: var(--ui-primary-hover); }
 .aristotle-tour-actions button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
-  .aristotle-tour-spotlight {
-    transition: left 220ms ease-out, top 220ms ease-out, width 220ms ease-out, height 220ms ease-out;
+  .aristotle-tour-moving {
+    --tour-travel: 280ms cubic-bezier(.25, .72, .25, 1);
+  }
+  .aristotle-tour-moving .aristotle-tour-spotlight {
+    transition: transform var(--tour-travel), width var(--tour-travel), height var(--tour-travel);
+  }
+  .aristotle-tour-moving .aristotle-tour-card {
+    transition: left var(--tour-travel), top var(--tour-travel);
   }
 }

@@ -4006,10 +4006,12 @@ const App = {
       dangerVariant: mode === 'dangerous' ? (this.sessionDangerVariant || 'classic') : null
     };
     this._startingSession = true;
+    let releaseEditor;
     try {
-      if (mode === 'normal') await SessionTour.maybeShow(user, duration);
+      if (mode === 'normal') releaseEditor = await SessionTour.maybeShow(user, duration);
       if (this.user?.id === user?.id) await Editor.start(duration, mode, options);
     } finally {
+      releaseEditor?.();
       this._startingSession = false;
     }
   },

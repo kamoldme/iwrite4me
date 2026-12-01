@@ -69,8 +69,9 @@ const SessionTour = (() => {
     if (!dialog?.open) return;
     try { localStorage.setItem(key, 'pending'); } catch {}
     const recorded = acknowledge();
-    await closed;
+    const releaseEditor = await closed;
     recorded.then(ok => { if (!ok && App.user?.id === user.id) acknowledge(); });
+    return releaseEditor;
   }
 
   function show({ beforeStart = false, duration = 30 } = {}) {
@@ -101,7 +102,7 @@ const SessionTour = (() => {
     tour.setAttribute('aria-labelledby', 'aristotle-tour-title');
     tour.setAttribute('aria-describedby', 'aristotle-tour-copy');
     tour.innerHTML = `
-      <div class="aristotle-tour-spotlight" aria-hidden="true"><span class="aristotle-tour-pointer"></span></div>
+      <div class="aristotle-tour-spotlight" aria-hidden="true"></div>
       <section class="aristotle-tour-card">
         <div class="aristotle-tour-progress" aria-live="polite"></div>
         <h2 id="aristotle-tour-title" tabindex="-1"></h2>
@@ -162,7 +163,7 @@ const SessionTour = (() => {
       const top = Math.max(3, Math.min(...rects.map(rect => rect.top)) - 6);
       const right = Math.min(width - 3, Math.max(...rects.map(rect => rect.right)) + 6);
       const bottom = Math.min(height - 3, Math.max(...rects.map(rect => rect.bottom)) + 6);
-      Object.assign(spotlight.style, { left: left + 'px', top: top + 'px', width: (right - left) + 'px', height: (bottom - top) + 'px' });
+      Object.assign(spotlight.style, { transform: `translate(${left}px, ${top}px)`, width: (right - left) + 'px', height: (bottom - top) + 'px' });
       const middleX = (left + right - cardWidth) / 2;
       const middleY = (top + bottom - cardHeight) / 2;
       const gap = 16;
@@ -232,6 +233,7 @@ const SessionTour = (() => {
       const action = event.target.closest('[data-tour-action]')?.dataset.tourAction;
       if (action === 'skip' || (action === 'next' && index === itinerary.length - 1)) finish();
       else if (action === 'back' || action === 'next') {
+        tour.classList.add('aristotle-tour-moving');
         index += action === 'next' ? 1 : -1;
         render();
       }
@@ -239,6 +241,7 @@ const SessionTour = (() => {
 
     return new Promise(resolve => {
       tour.addEventListener('close', () => {
+        let releaseEditor;
         cancelAnimationFrame(frame);
         exitObserver.disconnect();
         window.removeEventListener('resize', onResize);
@@ -248,16 +251,32 @@ const SessionTour = (() => {
         dialog = null;
         document.body.classList.remove('aristotle-tour-open');
         if (beforeStart) {
-          timer.textContent = originalTimer;
-          previewElements.forEach(([element], idx) => { element.style.display = displays[idx]; });
-          App._syncToolsToggles?.();
-          editor.classList.remove('active');
-          document.body.classList.remove('editor-active');
+          // Keep the editor onscreen while the session document is being created.
+          const release = () => {
+            editor.inert = false;
+            editor.removeAttribute('aria-busy');
+            if (Editor.active) {
+              Editor.textarea.focus({ preventScroll: true });
+              return;
+            }
+            timer.textContent = originalTimer;
+            previewElements.forEach(([element], idx) => { element.style.display = displays[idx]; });
+            App._syncToolsToggles?.();
+            editor.classList.remove('active');
+            document.body.classList.remove('editor-active');
+          };
+          if (result) {
+            editor.inert = true;
+            editor.setAttribute('aria-busy', 'true');
+            releaseEditor = release;
+          } else {
+            release();
+          }
         } else if (editor.classList.contains('active')) {
           Editor._lastMove = Date.now();
           returnFocus?.focus();
         }
-        resolve(result);
+        resolve(releaseEditor);
       }, { once: true });
       render();
     });
