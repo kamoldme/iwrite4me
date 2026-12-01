@@ -2789,9 +2789,15 @@ const App = {
     const container = document.getElementById(containerId);
     if (docs.length === 0) {
       if (containerId === 'all-docs' && this._searchQuery) {
-        container.innerHTML = '<div class="empty-state"><h3>No matching sessions</h3><button class="btn btn-ghost btn-small" type="button">Clear search</button></div>';
+        const search = document.getElementById('session-search');
+        container.innerHTML = `
+          <div class="paper-empty session-search-empty">
+            <span class="paper-empty-sheet" aria-hidden="true"><span class="paper-lens"></span></span>
+            <h2 aria-live="polite"></h2>
+            <button type="button" class="paper-clear-search">Clear search</button>
+          </div>`;
+        container.querySelector('h2').textContent = `No matches for “${search.value.trim()}”`;
         container.querySelector('button').onclick = () => {
-          const search = document.getElementById('session-search');
           search.value = '';
           search.dispatchEvent(new Event('input'));
           search.focus();
@@ -6633,31 +6639,19 @@ const App = {
     const isStripe = this.user && (this.user.planSource === 'stripe' || this.user.planSource === 'trial');
 
     const freeFeatures = [
-      'Timed sessions (30, 45 & 60 min)',
-      'Dangerous mode (fixed timer)',
-      'Streak tracking & tree growth',
-      'XP / Level system',
-      'Friends & duels',
-      'Document sharing'
+      '30, 45 and 60 minute timers', 'Dangerous mode with a fixed timer',
+      'Writing streaks and tree growth', 'Friends, duels and document sharing'
     ];
     const proFeatures = [
-      'Everything in Free',
-      'All timer options + custom',
-      'Custom danger inactivity timer',
-      'YouTube background music',
-      'Larger word & editing limits',
-      'Folders & pinned documents',
-      'Export to PDF',
-      'Full session analytics',
-      'Username change 3x/month',
-      'Pro badge on leaderboard',
-      'Priority support'
+      'Everything in Free', 'Custom session and inactivity timers',
+      'Folders and pinned documents', 'PDF export and higher word limits'
     ];
-
-    const expiryInfo = isPro && this.user.planExpiresAt && this.user.planExpiresAt !== 'infinite'
-      ? ` · expires ${this.formatDateFull(this.user.planExpiresAt)}`
-      : (isPro && this.user.planExpiresAt === 'infinite' ? ' · Lifetime' : '');
-
+    const lifetime = isPro && this.user.planExpiresAt === 'infinite';
+    const expiry = isPro && this.user.planExpiresAt && !lifetime ? this.formatDateFull(this.user.planExpiresAt) : '';
+    const membershipTerm = lifetime ? 'Lifetime' : this.user.planSource === 'trial' ? 'Free trial'
+      : ({ '1m': 'Monthly', '3m': '3 months', '6m': '6 months' }[this.user.planDuration] || 'Active');
+    const membershipNote = lifetime ? 'No expiry date' : expiry
+      ? `${isStripe && !this.user.cancelAtPeriodEnd ? 'Renews' : 'Ends'} ${expiry}` : 'Pro membership';
     const canTrial = !isPro && !this.user.trialUsed;
     const dur = this._stripePricing[this._selectedDuration];
 
@@ -6672,7 +6666,7 @@ const App = {
           <h3 class="upgrade-card-name">Free</h3>
           <p class="upgrade-card-desc">3 writing sessions a day</p>
           <div class="upgrade-card-price">
-            <span class="upgrade-price-dollar">$</span><span class="upgrade-price-amount">0</span><span class="upgrade-price-period">/mo</span>
+            <span class="upgrade-price-dollar">$</span><span class="upgrade-price-amount">0</span><span class="upgrade-price-period">/ month</span>
           </div>
           <div class="upgrade-price-spacer">Free forever</div>
         </div>
@@ -6681,7 +6675,6 @@ const App = {
         </div>
         <div class="upgrade-card-divider"></div>
         <div class="upgrade-card-features">
-          <h4>Features</h4>
           <ul>${freeFeatures.map(f => `<li>${f}</li>`).join('')}</ul>
 
         </div>
@@ -6691,44 +6684,44 @@ const App = {
         <div class="upgrade-card-head">
           <h3 class="upgrade-card-name">Pro</h3>
           <p class="upgrade-card-desc">Unlimited writing sessions</p>
-          ${isPro ? (() => {
-            const u = this.user;
-            const src = u.planSource === 'trial' ? 'Free Trial' : u.planSource === 'stripe' ? 'Stripe' : u.planSource === 'admin' ? 'Admin' : u.planSource === 'referral' ? 'Referral' : u.planSource || 'Unknown';
-            const durLabel = u.planDuration === '6m' ? '6-month' : u.planDuration === '3m' ? '3-month' : u.planDuration === '1m' ? 'Monthly' : '';
-            const renewsAt = u.planExpiresAt && u.planExpiresAt !== 'infinite' ? this.formatDateFull(u.planExpiresAt) : null;
-            const startedAt = u.planStartedAt ? this.formatDateFull(u.planStartedAt) : null;
-            return `
-          <div class="upgrade-pro-status">
-            <div class="upgrade-pro-status-row"><span class="upgrade-pro-label">Plan</span><span class="upgrade-pro-value">${durLabel ? durLabel + ' Pro' : 'Pro'}</span></div>
-            <div class="upgrade-pro-status-row"><span class="upgrade-pro-label">Source</span><span class="upgrade-pro-value">${src}</span></div>
-            ${startedAt ? `<div class="upgrade-pro-status-row"><span class="upgrade-pro-label">Started</span><span class="upgrade-pro-value">${startedAt}</span></div>` : ''}
-            ${u.cancelAtPeriodEnd && renewsAt
-              ? `<div class="upgrade-pro-status-row"><span class="upgrade-pro-label" style="color:var(--danger);font-weight:700">Cancelled</span><span class="upgrade-pro-value" style="color:var(--danger);font-weight:700">Ends ${renewsAt}</span></div>`
-              : (renewsAt ? `<div class="upgrade-pro-status-row"><span class="upgrade-pro-label">Renews</span><span class="upgrade-pro-value">${renewsAt}</span></div>` : '')}
-            ${u.planExpiresAt === 'infinite' ? `<div class="upgrade-pro-status-row"><span class="upgrade-pro-label">Duration</span><span class="upgrade-pro-value">Lifetime</span></div>` : ''}
-          </div>`;
-          })() : `
+          ${isPro ? `<div class="upgrade-card-price"><span class="upgrade-membership-term">${membershipTerm}</span></div>
+          <div class="upgrade-price-spacer">${membershipNote}</div>` : `
           <div class="upgrade-card-price"><span class="upgrade-price-dollar">$</span><span class="upgrade-price-amount">${dur.price}</span><span class="upgrade-price-period">${dur.period}</span></div>
           <div class="upgrade-price-spacer" id="upgrade-local-quote">${this._upgradeSomPriceMarkup(this._selectedDuration)}</div>
           `}
         </div>
         <div class="upgrade-card-btn-wrap">
           ${isPro
-            ? `<button class="upgrade-card-btn upgrade-card-btn-primary" disabled>Current plan${expiryInfo}</button>
-               ${isStripe ? '<button class="upgrade-card-btn upgrade-manage-billing-btn" id="manage-billing-btn" style="margin-top:8px">Manage Billing</button>' : ''}`
-            : `<button class="upgrade-card-btn upgrade-card-btn-primary" id="purchase-plan-btn">Choose payment for ${dur.label}</button>
-               <p class="upgrade-billing-note">Stripe renews automatically. Click is a one-time payment for the selected period.</p>
-               ${canTrial ? `<div class="upgrade-trial-offer">
-                 <button type="button" class="upgrade-trial-link" id="start-trial-link" aria-describedby="upgrade-trial-terms">Try Pro free for 7 days</button>
-                 <p id="upgrade-trial-terms">Via Stripe · $0 today, then $${dur.price}${dur.period}. Renews automatically. Cancel in Manage Billing before day 7 to avoid the charge.</p>
-               </div>` : ''}`
+            ? `<button class="upgrade-card-btn upgrade-card-btn-primary" disabled>Current plan</button>` : '<button class="upgrade-card-btn upgrade-card-btn-primary" id="purchase-plan-btn">Choose payment</button>'
           }
         </div>
         <div class="upgrade-card-divider"></div>
         <div class="upgrade-card-features">
-          <h4>Features</h4>
           <ul>${proFeatures.map(f => `<li>${f}</li>`).join('')}</ul>
         </div>
+        ${isPro ? (() => {
+            const u = this.user;
+            const src = u.planSource === 'trial' ? 'Free Trial' : u.planSource === 'stripe' ? 'Stripe' : u.planSource === 'admin' ? 'Admin' : u.planSource === 'referral' ? 'Referral' : u.planSource || 'Unknown';
+            const durLabel = u.planDuration === '6m' ? '6-month' : u.planDuration === '3m' ? '3-month' : u.planDuration === '1m' ? 'Monthly' : '';
+            const renewsAt = expiry;
+            const startedAt = u.planStartedAt ? this.formatDateFull(u.planStartedAt) : null;
+            return `<details class="upgrade-membership-details"><summary>Subscription details</summary>
+          <div class="upgrade-pro-status">
+            <div class="upgrade-pro-status-row"><span class="upgrade-pro-label">Plan</span><span class="upgrade-pro-value">${durLabel ? durLabel + ' Pro' : 'Pro'}</span></div>
+            <div class="upgrade-pro-status-row"><span class="upgrade-pro-label">Source</span><span class="upgrade-pro-value">${this.escapeHtml(src)}</span></div>
+            ${startedAt ? `<div class="upgrade-pro-status-row"><span class="upgrade-pro-label">Started</span><span class="upgrade-pro-value">${startedAt}</span></div>` : ''}
+            ${u.cancelAtPeriodEnd && renewsAt
+              ? `<div class="upgrade-pro-status-row"><span class="upgrade-pro-label" style="color:var(--danger);font-weight:700">Cancelled</span><span class="upgrade-pro-value" style="color:var(--danger);font-weight:700">Ends ${renewsAt}</span></div>`
+              : (renewsAt ? `<div class="upgrade-pro-status-row"><span class="upgrade-pro-label">${isStripe ? 'Renews' : 'Ends'}</span><span class="upgrade-pro-value">${renewsAt}</span></div>` : '')}
+            ${u.planExpiresAt === 'infinite' ? `<div class="upgrade-pro-status-row"><span class="upgrade-pro-label">Duration</span><span class="upgrade-pro-value">Lifetime</span></div>` : ''}
+          </div></details>`;
+          })() : ''}
+        ${isPro && isStripe ? '<button class="upgrade-card-btn upgrade-manage-billing-btn" id="manage-billing-btn">Manage billing</button>' : ''}
+        ${!isPro ? `<p class="upgrade-billing-note">Stripe renews automatically. Click is a one-time payment for the selected period.</p>
+               ${canTrial ? `<div class="upgrade-trial-offer">
+                 <button type="button" class="upgrade-trial-link" id="start-trial-link" aria-describedby="upgrade-trial-terms">Try Pro free for 7 days</button>
+                 <p id="upgrade-trial-terms">Via Stripe · $0 today, then $${dur.price}${dur.period}. Renews automatically. Cancel in Manage Billing before day 7 to avoid the charge.</p>
+               </div>` : ''}` : ''}
       </div>
     `;
 
@@ -8927,7 +8920,11 @@ const App = {
           <span class="history-result${rejected ? ' rejected' : ''}">${rejected ? 'Rejected' : 'Resolved'}</span></header>
           ${c.highlightedText ? `<blockquote>${this.escapeHtml(c.highlightedText)}</blockquote>` : ''}
           <p>${this.escapeHtml(c.text || '')}</p></article>`;
-      }).join('') : '<p class="history-state">No resolved comments yet.</p>';
+      }).join('') : `<div class="paper-empty comment-history-empty">
+        <span class="paper-empty-sheet" aria-hidden="true"><span class="paper-comment"></span></span>
+        <h4>No resolved comments yet</h4>
+        <p>Resolve a comment in the draft to see it here.</p>
+      </div>`;
     } catch {
       if (token === this._commentHistoryRequest) list.innerHTML = '<p class="history-state" role="alert">Couldn’t load comments. Close and reopen to try again.</p>';
     }

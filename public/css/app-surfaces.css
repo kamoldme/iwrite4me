@@ -216,6 +216,109 @@ body.glow-dashboard #view-documents .workspace-library-tools :is(#session-search
   #all-docs .empty-manuscript-folder { min-height: 180px; padding: 24px 16px; }
 }
 
+/* Paper illustrations for the library search and comment drawer. */
+.paper-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+  text-align: center;
+  padding: 32px 18px;
+  color: var(--ui-ink);
+}
+#all-docs .session-search-empty {
+  grid-column: 1 / -1;
+  min-height: 196px;
+  border: 1px solid var(--ui-edge);
+  border-radius: 12px;
+  background: var(--ui-surface);
+}
+.paper-empty-sheet {
+  display: block;
+  position: relative;
+  width: 43px;
+  height: 53px;
+  margin-bottom: 17px;
+  border: 1px solid var(--ui-selected-edge);
+  border-radius: 3px;
+  background: repeating-linear-gradient(var(--ui-field) 0 8px, var(--ui-edge) 8px 9px);
+  transform: rotate(-5deg);
+}
+.paper-lens {
+  position: absolute;
+  right: -8px;
+  bottom: 2px;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ui-accent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ui-selected) 85%, transparent);
+}
+.paper-lens::after {
+  content: "";
+  position: absolute;
+  right: -9px;
+  bottom: -4px;
+  width: 12px;
+  height: 2px;
+  background: var(--ui-accent);
+  transform: rotate(48deg);
+}
+.paper-comment {
+  position: absolute;
+  top: 12px;
+  right: -9px;
+  width: 28px;
+  height: 20px;
+  border: 1px solid var(--ui-selected-edge);
+  border-radius: 5px;
+  background: var(--ui-selected);
+  transform: rotate(5deg);
+}
+.paper-comment::before {
+  content: "";
+  position: absolute;
+  inset: 5px 5px auto;
+  height: 5px;
+  border-block: 1px solid var(--ui-accent);
+}
+.paper-comment::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  bottom: -4px;
+  width: 6px;
+  height: 6px;
+  border: solid var(--ui-selected-edge);
+  border-width: 0 0 1px 1px;
+  background: var(--ui-selected);
+  transform: skewY(-35deg);
+}
+.paper-empty :is(h2,h4) {
+  max-width: 100%;
+  margin: 0;
+  color: var(--ui-ink);
+  font: 500 24px/1.2 Georgia, serif;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+.comment-history-empty h4 { font-size: 22px; }
+.comment-history-empty p { color: var(--ui-muted); margin: 7px 0 0; font-size: 13px; }
+#comment-history-modal .right-sidebar-body:has(.comment-history-empty) .history-description { display: none; }
+#all-docs .paper-clear-search {
+  margin-top: 8px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-accent);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
 /* Session manuscripts. Folders have their own navigation and drag targets. */
 body.glow-dashboard .app-container #view-documents[data-library-layout] #all-docs .doc-card.manuscript {
   --paper-inset: clamp(16px, 1.6vw, 24px);

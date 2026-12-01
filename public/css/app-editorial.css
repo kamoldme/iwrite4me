@@ -769,3 +769,30 @@ body.glow-dashboard #view-upgrade .upgrade-card-head { min-height:0; }
 body.glow-dashboard #view-upgrade .upgrade-price-spacer { min-height:1.5em; margin-top:8px; color:var(--ui-muted); }
 body.glow-dashboard #view-upgrade .upgrade-card-price { margin-top:22px; }
 @media (max-width:680px) { body.glow-dashboard #view-upgrade .upgrade-hero { align-items:flex-start; flex-direction:column; } }
+
+body.glow-dashboard #view-upgrade .upgrade-card { border-radius: 14px !important; }
+body.glow-dashboard #view-upgrade .upgrade-price-dollar {
+  align-self: baseline;
+  font: inherit;
+  font-size: 1em;
+}
+body.glow-dashboard #view-upgrade .upgrade-card-price {
+  display: flex;
+  align-items: baseline;
+  font: 650 46px/1.1 'Instrument Sans', sans-serif;
+  letter-spacing: -.04em;
+}
+body.glow-dashboard #view-upgrade .upgrade-membership-term { font: inherit; }
+body.glow-dashboard #view-upgrade .upgrade-price-period { margin-left: 5px; letter-spacing: 0; }
+body.glow-dashboard #view-upgrade .upgrade-card-features li::before {
+  content: '✓';
+  background: none;
+  color: var(--ui-accent) !important;
+}
+.upgrade-membership-details { margin-top: 18px; border-top: 1px solid var(--ui-edge); }
+.upgrade-membership-details summary {
+  padding: 12px 0;
+  color: var(--ui-accent);
+  font-size: 14px;
+  cursor: pointer;
+}
