@@ -223,7 +223,8 @@ const SessionTour = (() => {
       if (step.panel) document.getElementById(step.panel).scrollTop = 0;
       progress.textContent = (index + 1) + ' of ' + itinerary.length;
       heading.textContent = step.title;
-      copy.textContent = !beforeStart && index === 0 ? step.text + ' Your timer is paused during this tour.' : step.text;
+      const signedInTimerReplay = !beforeStart && !Editor._guestTrial && index === 0;
+      copy.textContent = signedInTimerReplay ? step.text + ' Your timer is paused during this tour.' : step.text;
       const lastStep = index === itinerary.length - 1;
       skip.hidden = lastStep;
       back.hidden = index === 0 || lastStep;
