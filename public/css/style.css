@@ -15179,6 +15179,7 @@ a.lb-name-link .lb-username {
 .sub-history-current-value { color: var(--text-primary); font-weight: 500; }
 
 .right-sidebar {
+  visibility: hidden;
   position: fixed;
   top: 0;
   right: -420px;
@@ -15205,6 +15206,7 @@ a.lb-name-link .lb-username {
   display: none;
 }
 .right-sidebar.active {
+  visibility: visible;
   right: 0;
 }
 .right-sidebar-header {
@@ -21184,8 +21186,8 @@ a.hero-visual:focus-visible { outline: 3px solid #246244; outline-offset: 5px; }
   transform: none;
   transition: none;
 }
-.landing .landing-account-actions .start-link { background: #216347; color: white; }
-.landing .landing-account-actions .start-link:hover { background: #194f38; }
+.landing .landing-account-actions .start-link { background: #a9d4ff; color: #1d2a3d; }
+.landing .landing-account-actions .start-link:hover { background: #98caff; }
 .landing .landing-account-actions .login-link { border-color: #b9cabe; background: white; color: #21563f; }
 .landing .landing-account-actions .login-link:hover { background: #edf4ef; }
 .landing .landing-account-actions .btn:focus-visible { outline: 2px solid #307b57; outline-offset: 3px; }
@@ -21193,7 +21195,6 @@ a.hero-visual:focus-visible { outline: 3px solid #246244; outline-offset: 5px; }
   .landing .nav-links .landing-account-actions { margin-inline-start: 12px; }
 }
 .landing .nav-links .landing-account-actions .btn { min-height: 36px; font-size: 14px; }
-.landing .hero > .landing-account-actions { position: relative; z-index: 2; margin-bottom: 28px; }
 body.landing.dream-landing a.hero-visual .mock-editor,
 body.landing.dream-landing a.hero-visual:is(:hover, :focus-within) .mock-editor {
   transform: none;

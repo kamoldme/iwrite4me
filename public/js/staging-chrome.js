@@ -1,12 +1,18 @@
 /* Staging app chrome only. Session configuration/actions remain in App. */
 (() => {
-  const container = document.querySelector('.app-container');
+  const appView = document.getElementById('app-view');
+  const container = appView?.querySelector('.app-container');
   const sidebar = document.getElementById('sidebar');
   const picker = document.getElementById('session-modal');
   if (!container || !sidebar || !picker) return;
   const editor = document.getElementById('editor-container');
-  const syncSurfaceScope = () => document.body.classList.toggle('app-chrome-visible', !editor?.classList.contains('active'));
-  if (editor) new MutationObserver(syncSurfaceScope).observe(editor, { attributes: true, attributeFilter: ['class'] });
+  const syncSurfaceScope = () => {
+    const visible = appView.style.display !== 'none' && !editor?.classList.contains('active');
+    document.body.classList.toggle('app-chrome-visible', visible);
+  };
+  const scopeObserver = new MutationObserver(syncSurfaceScope);
+  scopeObserver.observe(appView, { attributes: true, attributeFilter: ['style'] });
+  if (editor) scopeObserver.observe(editor, { attributes: true, attributeFilter: ['class'] });
   syncSurfaceScope();
   let themeVersion = 0;
   new MutationObserver(() => {

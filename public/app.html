@@ -17,7 +17,9 @@
     html.dark.app-loading { background: #050809; color-scheme: dark; }
     html.app-loading body.glow-dashboard { background: inherit; }
     html.app-loading body.glow-dashboard::before, html.app-loading body.glow-dashboard::after { content: none; }
-    #app-load-status { display: none; }
+    #app-load-status, #app-load-status .guest-message,
+    html.guest-opening #app-load-status .app-message { display: none; }
+    html.guest-opening #app-load-status .guest-message { display: inline; }
     html.app-loading #app-load-status {
       position: fixed; inset: 0; display: grid; place-items: center;
       margin: 0; color: var(--ui-muted, #59635b); font: 500 14px/1.5 system-ui, sans-serif;
@@ -47,7 +49,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=1">
   <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512x512.png?v=1">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="/css/style.css?v=guest-trial-1">
+  <link rel="stylesheet" href="/css/style.css?v=auth-drawers-1">
   <link rel="stylesheet" href="/css/redesign.css?v=dec1-mobile-rail">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="/css/feedback.css?v=5">
@@ -67,7 +69,7 @@
   <link rel="stylesheet" href="/css/story-reader.css?v=1">
 </head>
 <body class="glow-dashboard">
-  <p id="app-load-status" role="status">Opening iWrite…</p>
+  <p id="app-load-status" role="status"><span class="app-message">Opening iWrite…</span><span class="guest-message">starting a new 30-minute session...</span></p>
   <!-- Desktop-only gate: the writing app needs a real keyboard + screen. Shown on phones. -->
   <div id="mobile-gate">
     <div class="mobile-gate-inner">
@@ -1936,7 +1938,7 @@
   <script src="/js/stories.js?v=dec1-quick-controls"></script>
   <script src="/js/paper-zoom.js?v=dec1-quick-controls"></script>
   <script src="/js/glow-widgets.js?v=dec1-dash-tour"></script>
-  <script src="/js/staging-chrome.js?v=6"></script>
+  <script src="/js/staging-chrome.js?v=7"></script>
   <script src="/js/workspace-pages.js?v=stage-dec1-2"></script>
   <script>
     fetch('/api/version').then(r => r.json()).then(d => {
