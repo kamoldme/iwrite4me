@@ -159,12 +159,10 @@ router.get('/session-quota', async (req, res) => {
 router.get('/aristotle-tour', async (req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT NOT (users.data ? 'aristotleTourSeenAt') AND NOT EXISTS (
-         SELECT 1 FROM documents
-         WHERE data->>'userId' = users.id::text AND data->>'mode' = 'normal'
-           AND data->>'guestTrial' IS DISTINCT FROM 'true'
-       ) AS eligible
-       FROM users WHERE id = $1::uuid`,
+      `SELECT NOT (data ? 'aristotleTourSeenAt') AND NOT EXISTS (
+         SELECT 1 FROM aristotle_tour_views WHERE user_id = users.id
+           AND (seen_at IS NOT NULL OR reserved_at > NOW() - INTERVAL '1 minute')
+       ) AS eligible FROM users WHERE id = $1`,
       [req.user.id]
     );
     res.json({ eligible: rows[0]?.eligible === true });
@@ -174,11 +172,32 @@ router.get('/aristotle-tour', async (req, res) => {
   }
 });
 
+// Only one device can introduce the tour. An interrupted request releases
+// its reservation after a minute if the browser never displayed the dialog.
+router.post('/aristotle-tour/claim', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `INSERT INTO aristotle_tour_views (user_id)
+       SELECT id FROM users WHERE id = $1 AND NOT (data ? 'aristotleTourSeenAt')
+       ON CONFLICT (user_id) DO UPDATE SET reserved_at = NOW()
+       WHERE aristotle_tour_views.seen_at IS NULL
+         AND aristotle_tour_views.reserved_at <= NOW() - INTERVAL '1 minute'`,
+      [req.user.id]
+    );
+    res.json({ eligible: result.rowCount === 1 });
+  } catch (error) {
+    console.error('Aristotle tour reservation error:', error);
+    res.status(500).json({ error: 'Could not check tour eligibility' });
+  }
+});
+
 router.post('/aristotle-tour/seen', async (req, res) => {
   try {
     await pool.query(
-      `UPDATE users SET data = jsonb_set(data, '{aristotleTourSeenAt}', to_jsonb(NOW()::text))
-       WHERE id = $1 AND NOT (data ? 'aristotleTourSeenAt')`,
+      `INSERT INTO aristotle_tour_views (user_id, seen_at)
+       SELECT id, NOW() FROM users WHERE id = $1
+       ON CONFLICT (user_id) DO UPDATE SET seen_at = NOW()
+       WHERE aristotle_tour_views.seen_at IS NULL`,
       [req.user.id]
     );
     res.json({ ok: true });

@@ -17,9 +17,9 @@ const SessionTour = (() => {
       text: 'Use New tab to keep notes and drafts side by side in the same session. Adding tabs is available on Pro.'
     },
     {
-      panel: 'editor-tools-menu', targets: ['#tools-focus-row'],
+      panel: 'editor-focus-dropdown', targets: ['#editor-focus-dropdown'],
       title: 'Focus on your current line',
-      text: 'Focus mode dims the rest of the draft so the line you’re editing stands out. It’s available on Pro.'
+      text: 'The middle line shows how Focus mode looks while you write. Turn it on in Session tools with Pro.'
     },
     {
       panel: 'editor-audio-dropdown',
@@ -46,23 +46,31 @@ const SessionTour = (() => {
   }
 
   async function maybeShow(user, duration) {
-    if (!user?.id || duration <= 0) return;
-    const key = 'iwrite_aristotle_tour_checked:' + user.id;
-    try { if (localStorage.getItem(key)) return; } catch {}
-    try {
-      const { eligible } = await API.getAristotleTourEligibility(AbortSignal.timeout?.(3000));
-      if (!eligible) {
-        try { localStorage.setItem(key, '1'); } catch {}
-        return;
-      }
-    } catch {
-      // An unavailable tour endpoint should never prevent a writing session.
-      return;
+    if (!user?.id || duration <= 0 || typeof HTMLDialogElement === 'undefined') return;
+    // Older clients cached "ineligible" for anyone with a past session.
+    // Consult the account record, and only cache a tour actually displayed here.
+    const key = 'iwrite_aristotle_tour_shown:' + user.id;
+    let cached;
+    try { cached = localStorage.getItem(key); } catch {}
+    async function acknowledge() {
+      try {
+        await API.markAristotleTourSeen();
+        try { localStorage.setItem(key, 'seen'); } catch {}
+        return true;
+      } catch { return false; }
     }
-    const result = await show({ beforeStart: true, duration });
-    if (!result) return;
-    try { localStorage.setItem(key, '1'); } catch {}
-    API.markAristotleTourSeen().catch(() => {});
+    if (cached === 'seen') return;
+    if (cached === 'pending') { void acknowledge(); return; }
+    try {
+      const { eligible } = await API.claimAristotleTour(AbortSignal.timeout?.(3000));
+      if (!eligible || App.user?.id !== user.id) return;
+    } catch { return; }
+    const closed = show({ beforeStart: true, duration });
+    if (!dialog?.open) return;
+    try { localStorage.setItem(key, 'pending'); } catch {}
+    const recorded = acknowledge();
+    await closed;
+    recorded.then(ok => { if (!ok && App.user?.id === user.id) acknowledge(); });
   }
 
   function show({ beforeStart = false, duration = 30 } = {}) {
@@ -74,7 +82,10 @@ const SessionTour = (() => {
     }
 
     const returnFocus = document.getElementById('editor-tools-btn');
-    const panels = [tools, audio];
+    const focus = document.getElementById('editor-focus-dropdown');
+    const focusSwitch = focus.querySelector('[role="switch"]');
+    const originalFocus = focusSwitch.getAttribute('aria-checked');
+    const panels = [tools, audio, focus];
     const status = document.getElementById('status-bar');
     const timer = document.getElementById('editor-timer');
     const originalTimer = timer.textContent;
@@ -178,6 +189,8 @@ const SessionTour = (() => {
     function render() {
       const step = itinerary[index];
       panels.forEach(panel => { panel.style.display = panel.id === step.panel ? 'block' : 'none'; });
+      // Preview the visual state without changing the editor or saved preference.
+      focusSwitch.setAttribute('aria-checked', step.panel === focus.id ? 'true' : originalFocus);
       if (step.panel) document.getElementById(step.panel).scrollTop = 0;
       progress.textContent = (index + 1) + ' of ' + itinerary.length;
       heading.textContent = step.title;
@@ -230,6 +243,7 @@ const SessionTour = (() => {
         exitObserver.disconnect();
         window.removeEventListener('resize', onResize);
         panels.forEach(panel => { panel.style.display = 'none'; });
+        focusSwitch.setAttribute('aria-checked', originalFocus);
         tour.remove();
         dialog = null;
         document.body.classList.remove('aristotle-tour-open');

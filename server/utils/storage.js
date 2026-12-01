@@ -56,6 +56,11 @@ async function initDB() {
     )
   `);
   await pool.query('ALTER TABLE session_daily_usage ADD COLUMN IF NOT EXISTS limit_notified BOOLEAN NOT NULL DEFAULT FALSE');
+  await pool.query(`CREATE TABLE IF NOT EXISTS aristotle_tour_views (
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    reserved_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    seen_at TIMESTAMPTZ
+  )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS guest_trial_limits (
     ip_hash TEXT PRIMARY KEY,
     started_at TIMESTAMPTZ NOT NULL

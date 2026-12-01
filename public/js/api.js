@@ -96,12 +96,12 @@ const API = {
     return this.request('/documents/session-quota');
   },
 
-  async getAristotleTourEligibility(signal) {
-    return this.request('/documents/aristotle-tour', { signal });
+  async claimAristotleTour(signal) {
+    return this.request('/documents/aristotle-tour/claim', { method: 'POST', signal });
   },
 
   async markAristotleTourSeen() {
-    return this.request('/documents/aristotle-tour/seen', { method: 'POST' });
+    return this.request('/documents/aristotle-tour/seen', { method: 'POST', keepalive: true });
   },
 
   async recordBlockedSessionAttempt() {
