@@ -37,7 +37,7 @@ router.post('/start', async (req, res) => {
       RETURNING started_at`, [ipHash]);
     if (!result.rowCount) {
       await client.query('ROLLBACK');
-      return res.status(429).json({ code: 'GUEST_WEEKLY_LIMIT', error: 'This network has already used its free preview this week.' });
+      return res.status(429).json({ code: 'GUEST_WEEKLY_LIMIT', error: 'This IP address has already used its free guest session. Each IP address gets one session every seven days.' });
     }
     await client.query(`INSERT INTO guest_trial_claims (token_hash, document_id, started_at, expires_at)
       VALUES ($1, $2, $3, NOW() + INTERVAL '30 days')`, [hashToken(token), uuid(), result.rows[0].started_at]);

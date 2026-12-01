@@ -759,7 +759,7 @@ app.get('/start-writing', async (req, res, next) => {
     res.set('Cache-Control', 'no-cache').type('html').send(shell
       .replace('<meta name="robots" content="noindex, nofollow">', '<link rel="canonical" href="https://iwrite4.me/start-writing"><meta name="description" content="Start writing in a free 30-minute focused writing session. Sign up or log in to save your draft.">')
       .replace('<title>iWrite4.me — Dashboard</title>', '<title>Start Writing Online – Free Timed Writing Session | iWrite4.me</title>')
-      .replace('<body class="glow-dashboard">', `<body class="glow-dashboard"><main id="writing-entry"><h1>Start writing</h1><p>Open a 30-minute writing session. Register or log in to save your draft.</p><p>One guest session per network each week.</p><noscript>Enable JavaScript to open the editor.</noscript></main>`));
+      .replace('<body class="glow-dashboard">', `<body class="glow-dashboard"><main id="writing-entry"><h1 class="writing-entry-title">Start writing</h1><p>Open a 30-minute writing session. <a href="/register">Sign up</a> or <a href="/login">log in</a> to save your draft.</p><p>One free guest session per IP address every seven days.</p><noscript>Enable JavaScript to open the editor.</noscript></main>`));
   } catch (error) { next(error); }
 });
 app.get('/app', (req, res) => {

@@ -220,7 +220,7 @@ const App = {
     } catch (error) {
       const entry = document.getElementById('writing-entry') || document.body.appendChild(document.createElement('main'));
       entry.id = 'writing-entry';
-      entry.innerHTML = '<h1>Start writing</h1><p role="status"></p><p><a href="/login">Log in</a> or <a href="/register">create an account</a> to start a session.</p>';
+      entry.innerHTML = '<h1 class="writing-entry-title">Start writing</h1><p role="status"></p><p><a href="/register">Sign up</a> or <a href="/login">log in</a> to start a session.</p>';
       document.documentElement.classList.remove('app-loading');
       entry.querySelector('[role="status"]').textContent = error.message || 'The preview could not start. Enable browser storage and try again.';
       return;

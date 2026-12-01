@@ -288,6 +288,19 @@ body.glow-dashboard #editor-container.pageless-mode .editor-textarea{min-height:
 
 #writing-entry { max-width: 38rem; margin: 12vh auto; padding: 24px; color: var(--ui-ink); }
 #writing-entry p { margin-block: .75em; }
+#writing-entry .writing-entry-title,
+#writing-entry a {
+  color: var(--ui-accent);
+  font-weight: 700;
+}
+#writing-entry a {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+#writing-entry a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
 body.glow-dashboard #editor-container #editor-textarea { font-size: 11pt; line-height: 1.15; }
 #editor-textarea :is(p, div) { margin: 0; }
 #editor-textarea h1 { font-size: 26pt; }
