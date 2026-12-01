@@ -63,7 +63,7 @@
   cursor: pointer;
 }
 .aristotle-tour-actions [data-tour-action="skip"] { margin-inline-end: auto; }
-.aristotle-tour-actions button:hover { background: var(--ui-hover); color: var(--ui-ink); }
+.aristotle-tour-actions button:not([data-tour-action="next"]):hover { background: var(--ui-hover); color: var(--ui-ink); }
 .aristotle-tour-actions [data-tour-action="next"] {
   background: var(--ui-primary);
   color: var(--ui-on-primary);
