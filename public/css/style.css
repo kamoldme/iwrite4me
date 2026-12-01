@@ -21198,3 +21198,18 @@ body.landing.dream-landing a.hero-visual:is(:hover, :focus-within) .mock-editor 
   filter: none;
   opacity: 1;
 }
+@media (max-width: 768px) {
+  .landing .nav:has(.nav-links.mobile-open) { overflow: visible; }
+  .landing .nav .nav-links.mobile-open {
+    position: absolute;
+    inset: 100% 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 12px 16px 16px;
+    background: white;
+    box-shadow: 0 8px 16px rgb(25 55 38 / 10%);
+  }
+  .landing .nav-links .landing-account-actions { margin-top: 4px; }
+}
