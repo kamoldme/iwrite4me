@@ -47,18 +47,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 3000);
   }
 
-  const trialOpen = document.getElementById('try-writing-here');
-  if (trialOpen) {
-    trialOpen.addEventListener('click', () => {
-      if (window.matchMedia('(max-width: 768px)').matches) {
-        alert('The writing workspace currently works on a laptop or desktop. Your free preview has not been used.');
-        return;
-      }
-      if (!localStorage.getItem('iwrite_guest_trial') && !window.confirm('Try a 30-minute writing session. One preview is available per network every 7 days. Your draft stays on this device until you register or sign in to save it.')) return;
-      window.location.href = '/app?guest=1';
-    });
-  }
-
   const dreamToggle = document.getElementById('dream-style-toggle');
   const dreamStorageKey = 'iwrite_landing_design';
   const setDreamLanding = (enabled) => {

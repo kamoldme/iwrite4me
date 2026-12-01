@@ -322,18 +322,6 @@ const Editor = {
     const isDuel = !!sessionStorage.getItem('activeDuel');
     const saveBtn = document.getElementById('editor-save-btn');
     saveBtn.style.display = (mode === 'dangerous' || isDuel) ? 'none' : 'inline-flex';
-    const maintenanceActive = App._maintActive;
-    // Disable Copy button during sessions (allowed only during maintenance)
-    const copyBtn = document.getElementById('editor-copy-btn');
-    if (!maintenanceActive) {
-      copyBtn.classList.add('btn-disabled');
-      copyBtn.style.opacity = '0.4';
-      copyBtn.style.cursor = 'not-allowed';
-    } else {
-      copyBtn.classList.remove('btn-disabled');
-      copyBtn.style.opacity = '';
-      copyBtn.style.cursor = '';
-    }
     document.getElementById('editor-edit-btn').style.display = 'none';
     document.getElementById('editor-save-edit-btn').style.display = 'none';
     document.getElementById('editor-comment-history-btn').style.display = 'none';
@@ -388,7 +376,6 @@ const Editor = {
     this.textarea.addEventListener('input', this.onInput);
     if (this._guestTrial) this.titleInput.addEventListener('input', this._guestTitleSave = () => this._saveSessionState());
     this.textarea.addEventListener('keydown', this.onKeydown);
-    this.textarea.addEventListener('paste', this.onPaste);
     this.loadWritingPrefs();
     if (!this._guestTrial) {
       document.addEventListener('visibilitychange', this.onVisibilityChange);
@@ -401,9 +388,6 @@ const Editor = {
     }
     if (mode !== 'dangerous') this.bindFormatting();
     this.updateWordCount();
-
-    // Block all copying during active session
-    if (!this._guestTrial) this._blockCopy();
 
     // Save session state periodically so it survives page refresh
     this.sessionSaveInterval = setInterval(() => this._saveSessionState(), 5000);
@@ -569,27 +553,6 @@ const Editor = {
         }
       }, 1000);
     });
-  },
-
-  onPaste: (e) => {
-    // Block paste if it would exceed word limit
-    if ((Editor.active || Editor.isEditing) && App.user) {
-      const limit = Editor.getWordLimit();
-      const currentWords = Editor.getWordCount();
-      if (currentWords >= limit) {
-        e.preventDefault();
-        return;
-      }
-      const pasteText = (e.clipboardData || window.clipboardData).getData('text');
-      const pasteWords = pasteText.trim().split(/\s+/).filter(Boolean).length;
-      if (currentWords + pasteWords > limit) {
-        e.preventDefault();
-        const remaining = limit - currentWords;
-        const trimmed = pasteText.trim().split(/\s+/).slice(0, remaining).join(' ');
-        document.execCommand('insertText', false, trimmed);
-        Editor.updateWordCount();
-      }
-    }
   },
 
   onInput: () => {
@@ -1393,12 +1356,6 @@ const Editor = {
           limitIndicator.className = 'word-limit-indicator limit-reached';
           limitIndicator.style.display = 'block';
         }
-        // Un-gray Complete button — word limit reached = free complete
-        const saveBtn = document.getElementById('editor-save-btn');
-        if (saveBtn && saveBtn.classList.contains('btn-disabled')) {
-          saveBtn.classList.remove('btn-disabled');
-          saveBtn.style.opacity = '';
-        }
       } else if (words >= limit - 100) {
         if (limitIndicator) {
           limitIndicator.textContent = `${words.toLocaleString()}/${limit.toLocaleString()} words`;
@@ -1772,7 +1729,7 @@ const Editor = {
   async completeSession(timerExpired) {
     if (!this.active || this.abandoned) return;
     if (this._guestTrial) {
-      if (!this._finishGuestTrial() && timerExpired) clearInterval(this.timerInterval);
+      if (!this._finishGuestTrial(timerExpired) && timerExpired) clearInterval(this.timerInterval);
       return;
     }
     // Guard re-entrancy: the 100ms timer keeps firing updateTimer (which calls
@@ -1891,16 +1848,17 @@ const Editor = {
     setTimeout(() => App.checkPendingProCongrats(), 1200);
   },
 
-  _finishGuestTrial() {
+  _finishGuestTrial(timerExpired = false) {
     if (this._guestCompleting) return false;
     this._guestCompleting = true;
     try {
       if (!this._saveSessionState()) return false;
       const trial = JSON.parse(localStorage.getItem('iwrite_guest_trial') || '{}');
       trial.readyToClaim = true;
+      trial.duration = Math.min(1800, Math.max(0, Math.floor((Date.now() - Date.parse(trial.startedAt)) / 1000)));
       localStorage.setItem('iwrite_guest_trial', JSON.stringify(trial));
       this.cleanup();
-      window.location.href = '/register?guest=save';
+      window.location.href = timerExpired ? '/start-writing' : '/register?guest=save';
       return true;
     } catch {
       App.toast('Could not save the draft on this device. Copy your writing before leaving.', 'error');
@@ -2894,7 +2852,6 @@ const Editor = {
     this.textarea.removeEventListener('input', this.onInput);
     if (this._guestTitleSave) { this.titleInput.removeEventListener('input', this._guestTitleSave); this._guestTitleSave = null; }
     this.textarea.removeEventListener('keydown', this.onKeydown);
-    this.textarea.removeEventListener('paste', this.onPaste);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     document.removeEventListener('fullscreenchange', this.onFullscreenChange);
     window.removeEventListener('blur', this.onWindowBlur);
@@ -2912,15 +2869,6 @@ const Editor = {
     this._formatRange = null;
     this._pendingPointSize = null;
     this.textarea.removeEventListener('input', this._finishPointSize, true);
-    // Unblock copying when session ends
-    this._unblockCopy();
-    // Reset copy button state (un-gray)
-    const copyBtn = document.getElementById('editor-copy-btn');
-    if (copyBtn) {
-      copyBtn.classList.remove('btn-disabled');
-      copyBtn.style.opacity = '';
-      copyBtn.style.cursor = '';
-    }
     // Exit fullscreen when session ends
     if (document.fullscreenElement || document.webkitFullscreenElement) {
       try {
@@ -2975,53 +2923,5 @@ const Editor = {
     document.getElementById('formatting-toolbar').style.display = 'none';
     document.getElementById('editor-comment-history-btn').style.display = 'none';
     document.getElementById('status-bar').style.display = 'none';
-  },
-
-  // ── Copy blocking during active sessions ── copying is fully disabled
-  // during a live session, no Pro exception; only maintenance mode (an
-  // operational, not a plan-tier, concern) bypasses it.
-  _copyAllowed() {
-    return App._maintActive;
-  },
-
-  _onCopyBlock(e) {
-    if (!Editor.active) return;
-    if (Editor._copyAllowed()) return; // Pro users (and maintenance) may copy during sessions
-    // Allow copy from the research drawer (AI chat + Wiki results)
-    const drawer = document.getElementById('research-drawer');
-    if (drawer) {
-      const sel = window.getSelection && window.getSelection();
-      const anchor = sel && sel.anchorNode;
-      if (anchor && drawer.contains(anchor.nodeType === 1 ? anchor : anchor.parentNode)) return;
-      if (e.target && drawer.contains(e.target)) return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
-    App.toast('Copying is disabled during sessions', 'error');
-  },
-
-  _onContextMenuBlock(e) {
-    if (!Editor.active) return;
-    if (Editor._copyAllowed()) return; // Pro users (and maintenance) may right-click during sessions
-    const drawer = document.getElementById('research-drawer');
-    if (drawer && e.target && drawer.contains(e.target)) return;
-    e.preventDefault();
-  },
-
-  _blockCopy() {
-    document.addEventListener('copy', this._onCopyBlock, true);
-    document.addEventListener('cut', this._onCopyBlock, true);
-    document.addEventListener('contextmenu', this._onContextMenuBlock, true);
-    // Still allow typing in contentEditable
-    this.textarea.style.caretColor = 'var(--text-primary)';
-  },
-
-  _unblockCopy() {
-    document.removeEventListener('copy', this._onCopyBlock, true);
-    document.removeEventListener('cut', this._onCopyBlock, true);
-    document.removeEventListener('contextmenu', this._onContextMenuBlock, true);
-    this.textarea.style.userSelect = '';
-    this.textarea.style.webkitUserSelect = '';
-    this.textarea.style.caretColor = '';
   }
 };

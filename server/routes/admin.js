@@ -45,7 +45,7 @@ router.get('/growth-funnel', async (req, res, next) => {
     const { growthFunnel } = require('../services/growthFunnel');
     const [users, documents, logs, payments, guests] = await Promise.all([
       pool.query(`SELECT id::text AS id, data->>'createdAt' AS "createdAt", data->>'role' AS role, (data->>'isAdmin' = 'true') AS "isAdmin" FROM users`),
-      pool.query(`SELECT data->>'userId' AS "userId", data->>'createdAt' AS "createdAt", data->>'completedAt' AS "completedAt", (data->>'completed' = 'true') AS completed, (data->>'guestTrial' = 'true') AS "guestTrial" FROM documents WHERE COALESCE(data->>'deleted','false') != 'true' AND COALESCE(data->>'deletedBySystem','false') != 'true'`),
+      pool.query(`SELECT data->>'userId' AS "userId", data->>'createdAt' AS "createdAt", data->>'completedAt' AS "completedAt", data->>'duration' AS duration, data->>'wordCount' AS "wordCount", (data->>'completed' = 'true') AS completed, (data->>'guestTrial' = 'true') AS "guestTrial" FROM documents WHERE COALESCE(data->>'deleted','false') != 'true' AND COALESCE(data->>'deletedBySystem','false') != 'true'`),
       pool.query(`SELECT data->>'userId' AS "userId", data->>'timestamp' AS timestamp, data->>'action' AS action, data->'details'->>'source' AS source FROM logs WHERE data->>'action' IN ('stripe_checkout_created','stripe_subscription_created')`),
       pool.query(`SELECT data->>'userId' AS "userId", data->>'state' AS state, data->>'paidAt' AS "paidAt" FROM payment_transactions WHERE data->>'state' = 'paid'`),
       pool.query(`SELECT started_at AS "startedAt", (claimed_by IS NOT NULL) AS claimed FROM guest_trial_claims WHERE started_at >= NOW() - INTERVAL '7 days'`)
@@ -77,7 +77,7 @@ router.get('/stats', async (req, res) => {
   }
 
   // Session outcomes (all-time)
-  const completed = docs.filter(d => !d.deletedBySystem && !d.deleted && (d.wordCount || 0) > 0).length;
+  const completed = docs.filter(require('../utils/sanitize-html').isCompletedSession).length;
   const failed = docs.filter(d => d.deletedBySystem).length;
   const empty = docs.length - completed - failed;
 

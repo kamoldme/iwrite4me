@@ -602,39 +602,8 @@ router.post('/:id/abandon', async (req, res) => {
   res.json({ success: true, message: 'Document lost' });
 });
 
-// Copy tracking — free: 3/month, pro: 15/month
-router.post('/copy', authenticate, async (req, res) => {
-  const user = await findOne('users.json', u => u.id === req.user.id);
-  if (!user) return res.status(404).json({ error: 'User not found' });
-
-  const now = new Date();
-  const currentMonth = `${now.getFullYear()}-${now.getMonth()}`;
-  let copyCount = user.copyCount || 0;
-  const resetAt = user.copyCountResetAt || '';
-
-  // Reset count if new month
-  if (resetAt !== currentMonth) {
-    copyCount = 0;
-  }
-
-  const limit = user.plan === 'premium' ? 15 : 3;
-  const ms = req.app.get('maintenanceState');
-  const maintenanceBypass = ms && ms.active;
-  if (copyCount >= limit && !maintenanceBypass) {
-    return res.json({ allowed: false, remaining: 0, limit });
-  }
-
-  // Don't count against limit during maintenance
-  if (!maintenanceBypass) {
-    copyCount++;
-    await updateOne('users.json', u => u.id === req.user.id, {
-      copyCount,
-      copyCountResetAt: currentMonth
-    });
-  }
-
-  res.json({ allowed: true, remaining: maintenanceBypass ? limit : Math.max(0, limit - copyCount), limit });
-});
+// Older clients still call this endpoint before copying.
+router.post('/copy', (req, res) => res.json({ allowed: true, remaining: null, limit: null }));
 
 // Pin/unpin document (Pro only)
 router.post('/:id/pin', async (req, res) => {

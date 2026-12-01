@@ -1519,9 +1519,9 @@
       const el = document.getElementById('growth-funnel');
       try {
         const data = await adminRequest('/admin/growth-funnel');
-        const rows = data.cohorts.map(r => `<tr><td>${r.week}</td><td>${r.signups}</td><td>${r.started}</td><td>${r.completed}</td><td>${r.returned}</td><td>${r.checkout}</td><td>${r.paid}</td><td>${r.mature}</td></tr>`).join('');
+        const rows = data.cohorts.map(r => `<tr><td>${r.week}</td><td>${r.signups}</td><td>${r.started}</td><td>${r.completed}</td><td>${r.finishedSessions}</td><td>${Math.round(r.writingSeconds/60)}</td><td>${r.repeatCompletion}</td><td>${r.returned}</td><td>${r.checkout}</td><td>${r.paid}</td><td>${r.mature}</td></tr>`).join('');
         el.innerHTML = `<p>Last 7 days: ${data.guestLast7Days.started} guest starts; ${data.guestLast7Days.saved} of those saved to an account.</p>
-          <table style="width:100%;min-width:700px;text-align:left;border-spacing:0 8px"><thead><tr><th>Signup week</th><th>Signups</th><th>Started</th><th>Completed</th><th>2+ sessions</th><th>Stripe checkout</th><th>Paid</th><th>7-day mature</th></tr></thead><tbody>${rows}</tbody></table>
+          <table style="width:100%;min-width:700px;text-align:left;border-spacing:0 8px"><thead><tr><th>Signup week</th><th>Signups</th><th>Started</th><th>First completion</th><th>Sessions finished</th><th>Writing minutes</th><th>2+ completions</th><th>2+ starts</th><th>Stripe checkout</th><th>Paid</th><th>7-day mature</th></tr></thead><tbody>${rows}</tbody></table>
           <p style="font-size:12px;color:var(--text-secondary)">Counts are distinct signup accounts and events within seven days of signup. Newer cohorts have had less time. Paid counts confirmed Stripe subscription starts and currently paid local orders; checkout starts are Stripe only. Deleted sessions, failed starts, canceled local orders and attribution sources are not included. Guest saves can occur later than their start and count existing accounts too.</p>`;
       } catch { el.textContent = 'Funnel data could not be loaded.'; }
     }

@@ -200,6 +200,8 @@ body.glow-dashboard #editor-container.pageless-mode .editor-paper-stage{margin-b
 body.glow-dashboard #editor-container.pageless-mode .editor-area{min-height:var(--pageless-height,400px);padding:32px clamp(24px,5vw,72px);background-color:transparent;background-image:none;box-shadow:none;border:0;}
 body.glow-dashboard #editor-container.pageless-mode .editor-textarea{min-height:calc(var(--pageless-height,400px) - 64px);}
 
+#writing-entry { max-width: 38rem; margin: 12vh auto; padding: 24px; color: var(--ui-ink); }
+#writing-entry p { margin-block: .75em; }
 body.glow-dashboard #editor-container #editor-textarea { font-size: 11pt; line-height: 1.15; }
 #editor-textarea :is(p, div) { margin: 0; }
 #editor-textarea h1 { font-size: 26pt; }
@@ -232,6 +234,35 @@ body.glow-dashboard #editor-container:has(#editor-title[readonly]) #editor-texta
 #editor-container #formatting-toolbar > * { flex-shrink: 0; }
 #editor-container #fmt-size-label { min-width: 3.2em; width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; }
 #fmt-size-label::-webkit-inner-spin-button { appearance: none; }
+#device-paste-dialog { margin: auto; width: min(350px, 90vw); padding: 20px; background: var(--ui-surface); color: var(--ui-ink); border: 1px solid var(--ui-edge); border-radius: 12px; }
+#device-paste-dialog::backdrop { background: var(--ui-backdrop); }
+#device-paste-dialog textarea { display: block; width: 100%; margin-block: 12px; }
+body.glow-dashboard #comment-history-modal { background: var(--ui-surface); color: var(--ui-ink); width: min(410px,100vw); border-inline-start: 1px solid var(--ui-edge); }
+#comment-history-modal .right-sidebar-header { align-items: center; padding: 18px 22px; border-color: var(--ui-edge); }
+#comment-history-modal h3 { color: inherit; margin: 0; font: 600 20px/1.3 'Instrument Sans',sans-serif; }
+#comment-history-close { display: grid; place-items: center; width: 36px; height: 36px; color: var(--ui-muted); }
+#comment-history-modal .right-sidebar-body { padding: 0 22px 24px; }
+.history-description, .history-state { color: var(--ui-muted); font-size: 14px; margin: 16px 0; }
+.history-state { padding: 24px 16px; text-align: center; background: var(--ui-field); border-radius: 10px; }
+.history-comment { padding-block: 18px; border-top: 1px solid var(--ui-edge); overflow-wrap: anywhere; }
+.history-comment header { display: grid; grid-template-columns: 38px minmax(0,1fr) auto; align-items: center; gap: 12px; }
+.history-avatar { display: grid; place-items: center; width: 38px; aspect-ratio: 1; background: var(--ui-selected); border-radius: 50%; }
+.history-comment small { display: block; color: var(--ui-muted); }
+.history-result { padding: 3px 8px; border-radius: 8px; background: var(--ui-selected); color: var(--ui-accent); font-size: 12px; }
+.history-result.rejected { color: var(--ui-danger); background: var(--ui-field); }
+.history-comment blockquote { margin: 12px 0; padding-inline-start: 12px; border-inline-start: 2px solid var(--ui-edge); color: var(--ui-muted); }
+.history-comment p { margin: 8px 0 0; }
+body.glow-dashboard #session-feedback { width: min(520px,100%); padding: clamp(18px,3vw,30px); border-radius: 16px; background: var(--ui-surface); border-color: var(--ui-edge); color: var(--ui-ink); }
+#session-feedback h3 { font: 600 23px/1.25 'Instrument Sans',sans-serif; text-wrap: balance; }
+#session-feedback :is(.feedback-intro,.feedback-hint) { color: var(--ui-muted); }
+#session-feedback .feedback-stars { gap: clamp(0px,1vw,8px); }
+#session-feedback .feedback-stars label { min-width: 44px; min-height: 44px; }
+.feedback-stars svg { width: 32px; height: 32px; fill: none; stroke: var(--ui-muted); stroke-width: 1.6; pointer-events: none; }
+.feedback-stars .selected svg { fill: var(--ui-accent); stroke: var(--ui-accent); }
+#feedback-comment { background: var(--ui-field); color: var(--ui-ink); border-color: var(--ui-field-edge); }
+.feedback-footer { display: flex; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--ui-edge); }
+#session-complete[data-phase="feedback"] .completion-navigation { display: none; }
+.feedback-footer #sc-dashboard { text-transform: none; }
 
 /* A miniature page shows the writer what the focus switch does. */
 body.glow-dashboard #editor-focus-dropdown {

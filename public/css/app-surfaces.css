@@ -260,3 +260,27 @@ body.glow-dashboard #view-documents :is(.manuscript-open,.doc-card-menu-btn,.wor
     gap: 6px;
   }
 }
+
+body.glow-dashboard #view-upgrade .upgrade-price-option { display: grid; grid-template-columns: minmax(65px,.65fr) minmax(72px,.8fr) minmax(0,1.45fr); align-items: center; gap: 12px; text-align: start; }
+.upgrade-provider-price { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; font-variant-numeric: tabular-nums; }
+.upgrade-provider-price .pay-logo { display: block; width: auto; height: 17px; object-fit: contain; }
+.upgrade-provider-price .uzs-price-offer { flex-wrap: wrap; }
+
+/* Align each title and its primary action to the same reading edge as the content below. */
+body.glow-dashboard :is(#view-duels,#view-upgrade) .writing-page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  text-align: start;
+  padding: 0;
+  margin: 0 0 24px;
+}
+.writing-page-heading > div { flex: 1 1 18rem; min-width: 0; }
+body.glow-dashboard #view-upgrade .writing-page-heading .upgrade-title { margin: 0; color: var(--ui-ink); }
+body.glow-dashboard #view-upgrade .writing-page-heading .upgrade-subtitle { margin: 6px 0 0; }
+body.glow-dashboard #view-upgrade .writing-page-heading .sub-history-btn { position: static; }
+body.glow-dashboard .app-container :is(.docs-header,.friends-header,.community-hero-actions,.duel-mm-header,.story-reader-action-row) button svg { display: block; flex-shrink: 0; }
+body.glow-dashboard #view-documents .workspace-folder-open { gap: 10px; }
+body.glow-dashboard #view-documents .workspace-folder-open .folder-card-count { font-variant-numeric: tabular-nums; text-align: end; }

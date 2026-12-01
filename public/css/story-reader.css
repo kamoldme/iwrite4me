@@ -1,0 +1,27 @@
+/* Shared by public stories and the signed-in reader. */
+.story-reader-shell .story-reader-article {
+  box-sizing: border-box;
+  width: min(100%, 728px);
+  max-width: none;
+  margin-inline: auto;
+  padding: clamp(16px, 3vw, 32px) clamp(16px, 3vw, 24px);
+  align-items: stretch;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.story-reader-article .story-detail-content.shared-content {
+  width: 100%;
+  padding: 0;
+  color: var(--ui-ink, var(--text-primary));
+  font: 400 clamp(18px, 2vw, 21px)/1.58 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.009em;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.story-detail-content.shared-content :is(p, div) { margin: 0; }
+.story-detail-content.shared-content > :is(p, div) + :is(p, div) { margin-top: 1em; }
+.story-detail-content.shared-content :is(p, div):is(:empty, :has(> br:only-child)) { display: none; }
+.story-detail-content.shared-content blockquote { margin: 1.3em 0; padding: 0 0 0 1em; border-inline-start: 3px solid currentColor; background: none; }
+.story-reader-article .story-reader-author-row { flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.story-reader-article .story-reader-action-row { align-items: center; flex-wrap: wrap; }

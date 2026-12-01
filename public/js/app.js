@@ -84,7 +84,7 @@ const App = {
   async init() {
     // Check for token in URL (from Google OAuth redirect)
     const params = new URLSearchParams(window.location.search);
-    if (params.get('guest') === '1') {
+    if (location.pathname === '/start-writing' || params.get('guest') === '1') {
       await this.startGuestTrial();
       return;
     }
@@ -196,6 +196,20 @@ const App = {
     let trial;
     try {
       trial = JSON.parse(localStorage.getItem('iwrite_guest_trial') || 'null');
+      const expired = trial && Date.now() >= Date.parse(trial.startedAt) + 30 * 60 * 1000;
+      if (trial && (trial.readyToClaim || expired)) {
+        const text = new DOMParser().parseFromString(trial.content || '', 'text/html').body.textContent;
+        if (text.trim()) {
+          trial.readyToClaim = true;
+          localStorage.setItem('iwrite_guest_trial', JSON.stringify(trial));
+          const entry = document.getElementById('writing-entry') || document.body.appendChild(document.createElement('main'));
+          entry.id = 'writing-entry';
+          entry.innerHTML = '<h1>Your guest session has ended</h1><p>Your draft is still on this device.</p><p><a href="/register?guest=save">Save your draft to an account</a></p>';
+          document.documentElement.classList.remove('app-loading');
+          return;
+        }
+        trial = null;
+      }
       if (!trial) {
         // Verify storage before consuming the visitor's weekly allowance.
         localStorage.setItem('iwrite_guest_storage_check', '1');
@@ -204,10 +218,15 @@ const App = {
         localStorage.setItem('iwrite_guest_trial', JSON.stringify(trial));
       }
     } catch (error) {
-      alert(error.message || 'The preview could not start. Please enable browser storage and try again.');
-      window.location.href = '/';
+      const entry = document.getElementById('writing-entry') || document.body.appendChild(document.createElement('main'));
+      entry.id = 'writing-entry';
+      entry.innerHTML = '<h1>Start writing</h1><p role="status"></p><p><a href="/login">Log in</a> or <a href="/register">create an account</a> to start a session.</p>';
+      document.documentElement.classList.remove('app-loading');
+      entry.querySelector('[role="status"]').textContent = error.message || 'The preview could not start. Enable browser storage and try again.';
       return;
     }
+    document.getElementById('writing-entry')?.remove();
+    this._guestTheme = trial.theme || 'light';
     this.user = { name: 'Guest', plan: 'premium' };
     document.getElementById('auth-view').style.display = 'none';
     document.getElementById('app-view').style.display = 'block';
@@ -229,7 +248,7 @@ const App = {
     try {
       await API.request('/guest-trial/claim', {
         method: 'POST',
-        body: JSON.stringify({ token: trial.token, title: trial.title || '', content: trial.content || '', tabFonts: trial.tabFonts || [] })
+        body: JSON.stringify({ token: trial.token, title: trial.title || '', content: trial.content || '', duration: trial.duration, tabFonts: trial.tabFonts || [] })
       });
       localStorage.removeItem('iwrite_guest_trial');
       this._docsCacheDirty = true;
@@ -1116,7 +1135,7 @@ const App = {
     });
 
     // Theme toggle — restore the saved theme (default: light)
-    this._applyTheme(localStorage.getItem('iwrite_theme') || 'light');
+    this._applyTheme(this._guestTheme || localStorage.getItem('iwrite_theme') || 'light');
     document.getElementById('theme-toggle-btn').addEventListener('click', event => {
       this._cycleTheme(event.currentTarget);
     });
@@ -1741,7 +1760,7 @@ const App = {
       const addTimeOpen = document.getElementById('add-time-confirm').style.display !== 'none';
       const focusOpen = document.getElementById('editor-focus-dropdown').style.display !== 'none';
       const audioOpen = document.getElementById('editor-audio-dropdown').style.display !== 'none';
-      if (menuOpen || addTimeOpen || focusOpen || audioOpen || editorContainer.contains(document.activeElement) && document.activeElement.closest('button,input,select,textarea')) return;
+      if (editorContainer.querySelector('.editor-toolbar:hover') || menuOpen || addTimeOpen || focusOpen || audioOpen || editorContainer.contains(document.activeElement) && document.activeElement.closest('button,input,select,textarea')) return;
       if (Date.now() - (Editor._lastMove || 0) > 2600) setChromeHidden(true);
     }, 600);
 
@@ -1802,49 +1821,7 @@ const App = {
     // Init selection popup + audio
     Editor.initSelectionPopup();
     Editor.initAudio();
-    document.getElementById('editor-copy-btn').addEventListener('click', async () => {
-      const textarea = document.getElementById('editor-textarea');
-
-      // The navbar button copies the WHOLE document — disabled mid-session for everyone
-      // (except maintenance). Pro users instead select the bit they want and copy that
-      // (selection copy is allowed for Pro in the editor), so the button stays off.
-      if (Editor.active) {
-        if (!this._maintActive) {
-          const isPro = this.user && this.user.plan === 'premium';
-          this.toast(isPro
-            ? 'Select the text you want, then copy it — the full-document copy is off during sessions'
-            : 'Copying is disabled during sessions', 'error');
-          return;
-        }
-        await this._doCopy(textarea);
-        this.toast('Copied! Unlimited during maintenance', 'success');
-        return;
-      }
-
-      // Not in active session (viewing/editing) — copy freely
-      await this._doCopy(textarea);
-      this.toast('Copied to clipboard!', 'success');
-    });
-
-    // Copy helper — copies content as HTML + plain text
-    this._doCopy = async (textarea) => {
-      try {
-        const html = textarea.innerHTML;
-        const text = textarea.innerText;
-        if (navigator.clipboard && ClipboardItem) {
-          await navigator.clipboard.write([
-            new ClipboardItem({
-              'text/html': new Blob([html], { type: 'text/html' }),
-              'text/plain': new Blob([text], { type: 'text/plain' })
-            })
-          ]);
-        } else {
-          await navigator.clipboard.writeText(text);
-        }
-      } catch {
-        await navigator.clipboard.writeText(textarea.innerText);
-      }
-    };
+    WritingClipboard.bind(document.getElementById('editor-textarea'));
 
     document.getElementById('sc-dashboard').addEventListener('click', () => {
       document.getElementById('session-complete').classList.remove('active');
@@ -6625,28 +6602,10 @@ const App = {
   },
 
   _upgradeSomPriceMarkup(duration) {
-    if (duration === '1m') {
+    if (duration === '1m' && this._localPrice(duration) === this._defaultLocalPrices['1m']) {
       return '<span class="uzs-price-offer"><s class="uzs-price-original">35,990</s><strong>~25,000 UZS</strong></span>';
     }
     return this._formatSom(this._localPrice(duration));
-  },
-
-  _renderUpgradePriceRows() {
-    return Object.entries(this._stripePricing).map(([duration, d]) => {
-      return `<button type="button" class="upgrade-price-option${duration === this._selectedDuration ? ' active' : ''}" data-upgrade-duration="${duration}" aria-pressed="${duration === this._selectedDuration}">
-        <div class="upgrade-price-option-main">
-          <strong>$${d.price}</strong>
-          <span>${d.period}</span>
-        </div>
-        <div class="upgrade-price-option-payments">
-          <div class="upgrade-payment-logos">
-            ${this._paymentLogo('stripe')}
-            ${this._paymentLogo('click')}
-          </div>
-          <span class="upgrade-price-som">${this._upgradeSomPriceMarkup(duration)}</span>
-        </div>
-      </button>`;
-    }).join('');
   },
 
   loadUpgrade() {
@@ -6656,7 +6615,6 @@ const App = {
     const isStripe = this.user && (this.user.planSource === 'stripe' || this.user.planSource === 'trial');
 
     const freeFeatures = [
-      '3 writing sessions per day',
       'Timed sessions (30, 45 & 60 min)',
       'Dangerous mode (fixed timer)',
       'Streak tracking & tree growth',
@@ -6665,7 +6623,6 @@ const App = {
       'Document sharing'
     ];
     const proFeatures = [
-      'Unlimited writing sessions',
       'Everything in Free',
       'All timer options + custom',
       'Custom danger inactivity timer',
@@ -6679,11 +6636,6 @@ const App = {
       'Priority support'
     ];
 
-    const freeExcludedFeatures = proFeatures.filter(feature => ![
-      'Everything in Free', 'Larger word & editing limits',
-      'Username change 3x/month', 'Pro badge on leaderboard'
-    ].includes(feature));
-
     const expiryInfo = isPro && this.user.planExpiresAt && this.user.planExpiresAt !== 'infinite'
       ? ` · expires ${this.formatDateFull(this.user.planExpiresAt)}`
       : (isPro && this.user.planExpiresAt === 'infinite' ? ' · Lifetime' : '');
@@ -6691,11 +6643,16 @@ const App = {
     const canTrial = !isPro && !this.user.trialUsed;
     const dur = this._stripePricing[this._selectedDuration];
 
+    const periods = document.getElementById('upgrade-periods');
+    periods.hidden = isPro;
+    periods.innerHTML = isPro ? '' : Object.entries(this._stripePricing).map(([id, term]) =>
+      `<button type="button" data-upgrade-duration="${id}" aria-pressed="${id === this._selectedDuration}">${term.label}</button>`
+    ).join('');
     el.innerHTML = `
       <div class="upgrade-card${!isPro ? ' upgrade-card-current' : ''}" style="animation-delay:0.1s">
         <div class="upgrade-card-head">
           <h3 class="upgrade-card-name">Free</h3>
-          <p class="upgrade-card-desc">Perfect for getting started with focused writing.</p>
+          <p class="upgrade-card-desc">3 writing sessions a day</p>
           <div class="upgrade-card-price">
             <span class="upgrade-price-dollar">$</span><span class="upgrade-price-amount">0</span><span class="upgrade-price-period">/mo</span>
           </div>
@@ -6708,15 +6665,14 @@ const App = {
         <div class="upgrade-card-features">
           <h4>Features</h4>
           <ul>${freeFeatures.map(f => `<li>${f}</li>`).join('')}</ul>
-          <h4 class="upgrade-excluded-heading">Not included in Free</h4>
-          <ul aria-label="Pro-only features">${freeExcludedFeatures.map(f => `<li class="feature-unavailable">${f}</li>`).join('')}</ul>
+
         </div>
       </div>
 
       <div class="upgrade-card upgrade-card-featured${isPro ? ' upgrade-card-current' : ''}" style="animation-delay:0.2s">
         <div class="upgrade-card-head">
           <h3 class="upgrade-card-name">Pro</h3>
-          <p class="upgrade-card-desc">Keep writing beyond the daily limit. Choose your own timers and keep your drafts organised.</p>
+          <p class="upgrade-card-desc">Unlimited writing sessions</p>
           ${isPro ? (() => {
             const u = this.user;
             const src = u.planSource === 'trial' ? 'Free Trial' : u.planSource === 'stripe' ? 'Stripe' : u.planSource === 'admin' ? 'Admin' : u.planSource === 'referral' ? 'Referral' : u.planSource || 'Unknown';
@@ -6734,9 +6690,8 @@ const App = {
             ${u.planExpiresAt === 'infinite' ? `<div class="upgrade-pro-status-row"><span class="upgrade-pro-label">Duration</span><span class="upgrade-pro-value">Lifetime</span></div>` : ''}
           </div>`;
           })() : `
-          <div class="upgrade-payment-comparison">
-            ${this._renderUpgradePriceRows()}
-          </div>
+          <div class="upgrade-card-price"><span class="upgrade-price-dollar">$</span><span class="upgrade-price-amount">${dur.price}</span><span class="upgrade-price-period">${dur.period}</span></div>
+          <div class="upgrade-price-spacer" id="upgrade-local-quote">${this._upgradeSomPriceMarkup(this._selectedDuration)}</div>
           `}
         </div>
         <div class="upgrade-card-btn-wrap">
@@ -6767,11 +6722,11 @@ const App = {
       purchaseBtn.addEventListener('click', () => this.openPaymentChoiceModal());
     }
 
-    el.querySelectorAll('[data-upgrade-duration]').forEach(btn => {
+    periods.querySelectorAll('[data-upgrade-duration]').forEach(btn => {
       btn.addEventListener('click', () => {
         this._selectedDuration = btn.dataset.upgradeDuration;
         this.loadUpgrade();
-        el.querySelector(`[data-upgrade-duration="${this._selectedDuration}"]`)?.focus({ preventScroll: true });
+        periods.querySelector(`[data-upgrade-duration="${this._selectedDuration}"]`)?.focus({ preventScroll: true });
       });
     });
 
@@ -6823,10 +6778,8 @@ const App = {
     const cfg = this._payCfg || { providers: {}, localEnabled: false };
     const p = cfg.providers || {};
 
-    const comparison = document.querySelector('#upgrade-plan-cards .upgrade-payment-comparison');
-    if (comparison) comparison.querySelectorAll('[data-upgrade-duration]').forEach(button => {
-      button.querySelector('.upgrade-price-som').innerHTML = this._upgradeSomPriceMarkup(button.dataset.upgradeDuration);
-    });
+    const localQuote = document.getElementById('upgrade-local-quote');
+    if (localQuote) localQuote.innerHTML = this._upgradeSomPriceMarkup(this._selectedDuration);
     const trialOffer = document.querySelector('.upgrade-trial-offer');
     if (trialOffer) trialOffer.hidden = p.stripe === false;
 
@@ -6837,15 +6790,7 @@ const App = {
       el.innerHTML = '';
     }
 
-    // "Secure payment via" logos — centered, just below the hero subtitle.
-    const logosEl = document.getElementById('upgrade-pay-logos');
-    if (logosEl) {
-      const logos = [];
-      if (p.stripe !== false) logos.push('<img src="/img/stripe.svg?v=1" alt="Stripe" class="pay-logo pay-logo-stripe">');
-      if (p.click) logos.push(this._paymentLogo('click'));
-      logosEl.innerHTML = `<div class="pricing-payments"><span class="pricing-payments-label">Secure payment via</span><div class="pricing-payments-logos">${logos.join('')}</div></div>`;
-      this._bindPayLogoFallbacks(logosEl);
-    }
+
   },
 
   async openPaymentChoiceModal() {
@@ -8284,7 +8229,7 @@ const App = {
 
   openHistoryModal() {
     // Include completed, failed/abandoned, AND admin-deactivated sessions
-    const completed = this.documents.filter(d => !d.deleted && !d.deactivatedByAdmin && d.duration > 0);
+    const completed = this.documents.filter(WritingHtml.isCompletedSession);
     const failed = this.documents.filter(d => d.deleted && d.deletedBySystem && !d.deactivatedByAdmin);
     const adminDeactivated = this.documents.filter(d => d.deactivatedByAdmin);
 
@@ -8356,7 +8301,12 @@ const App = {
   },
 
   closeCommentHistorySidebar() {
-    document.getElementById('comment-history-modal').classList.remove('active');
+    this._commentHistoryRequest = null;
+    const sidebar = document.getElementById('comment-history-modal');
+    sidebar.classList.remove('active');
+    sidebar.inert = true;
+    if (this._historyTrigger?.getClientRects().length) this._historyTrigger.focus();
+    else document.getElementById('editor-tools-btn')?.focus();
     document.getElementById('comment-history-sidebar-overlay').classList.remove('active');
   },
 
@@ -8464,7 +8414,6 @@ const App = {
       { label: 'Custom danger inactivity timer', yes: true },
       { label: 'YouTube background music', yes: true },
       { label: 'Larger word & editing limits', yes: true },
-      { label: 'Higher monthly copy limit', yes: true },
       { label: 'Folders & pinned documents', yes: true },
       { label: 'Export to PDF', yes: true },
       { label: 'Session analytics', yes: true },
@@ -8794,23 +8743,11 @@ const App = {
     try {
       const res = await fetch('/api/maintenance-status');
       const data = await res.json();
-      const wasActive = this._maintActive;
       this._maintActive = data.active;
       this._maintShutdown = data.shutdownReady;
       if (data.remaining !== undefined) this._maintRemaining = data.remaining;
       this._renderMaintenanceBanner();
-      // Refresh the copy button when maintenance state changes
-      if (wasActive !== data.active) this._refreshSessionButtons();
     } catch {}
-  },
-
-  _refreshSessionButtons() {
-    if (typeof Editor === 'undefined' || !Editor.active) return;
-    const copyBtn = document.getElementById('editor-copy-btn');
-    if (!copyBtn) return;
-    copyBtn.classList.toggle('btn-disabled', !this._maintActive);
-    copyBtn.style.opacity = this._maintActive ? '' : '0.4';
-    copyBtn.style.cursor = this._maintActive ? '' : 'not-allowed';
   },
 
   _tickMaintenanceBanner() {
@@ -8862,7 +8799,11 @@ const App = {
     const root = document.documentElement;
     if (theme === 'test' || theme === 'sepia') theme = 'light'; // legacy: Test/Sepia folded into Light
     root.classList.toggle('dark', theme === 'dark');
-    localStorage.setItem('iwrite_theme', theme);
+    if (this._guestTheme) {
+      this._guestTheme = theme;
+      const trial = JSON.parse(localStorage.getItem('iwrite_guest_trial') || 'null');
+      if (trial) localStorage.setItem('iwrite_guest_trial', JSON.stringify({ ...trial, theme }));
+    } else localStorage.setItem('iwrite_theme', theme);
     const btn = document.getElementById('theme-toggle-btn');
     if (!btn) return;
     const labels = { dark: 'Light Mode', light: 'Dark Mode' };
@@ -8942,32 +8883,35 @@ const App = {
     const sidebar = document.getElementById('comment-history-modal');
     const overlay = document.getElementById('comment-history-sidebar-overlay');
     const list = document.getElementById('comment-history-list');
-    list.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted)">Loading...</div>';
+    const id = Editor.documentId;
+    const token = this._commentHistoryRequest = Symbol();
+    this._historyTrigger = document.activeElement;
+    list.innerHTML = '<p class="history-state" role="status">Loading comments…</p>';
+    sidebar.inert = false;
     sidebar.classList.add('active');
     overlay.classList.add('active');
-
+    const close = document.getElementById('comment-history-close');
+    close.focus();
+    sidebar.onkeydown = event => {
+      if (event.key === 'Escape') this.closeCommentHistorySidebar();
+      if (event.key === 'Tab') { event.preventDefault(); close.focus(); }
+    };
     try {
-      const history = await API.getCommentHistory(Editor.documentId);
-      if (!history || history.length === 0) {
-        list.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:20px">No resolved comments yet.</p>';
-        return;
-      }
-      list.innerHTML = history.map(c => `
-        <div style="padding:12px 0;border-bottom:1px solid var(--border-light)">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-            <span style="font-weight:600;font-size:13px">${this.escapeHtml(c.author || 'Unknown')}</span>
-            <span style="font-size:11px;color:var(--text-muted)">${this.formatDateFull(c.resolvedAt || c.createdAt)}</span>
-          </div>
-          ${c.highlightedText ? `<div style="font-size:12px;color:var(--text-muted);font-style:italic;margin-bottom:4px">"${this.escapeHtml(c.highlightedText.substring(0, 80))}${c.highlightedText.length > 80 ? '...' : ''}"</div>` : ''}
-          <div style="font-size:13px;color:var(--text-secondary)">${this.escapeHtml(c.text || '')}</div>
-          <div style="margin-top:4px">
-            <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:${c.status === 'rejected' ? 'var(--danger)' : 'var(--success)'}">
-              ${c.status === 'rejected' ? '✗ Rejected' : '✓ Resolved'}
-            </span>
-          </div>
-        </div>`).join('');
-    } catch (err) {
-      list.innerHTML = `<p style="text-align:center;color:var(--text-muted);padding:20px">No comment history found.</p>`;
+      const history = await API.getCommentHistory(id);
+      if (token !== this._commentHistoryRequest || Editor.documentId !== id) return;
+      list.innerHTML = history.length ? history.map(c => {
+        const author = c.author || 'Unknown';
+        const initials = author.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('');
+        const rejected = c.status === 'rejected';
+        return `<article class="history-comment">
+          <header><span class="history-avatar" aria-hidden="true">${this.escapeHtml(initials)}</span>
+          <div><strong>${this.escapeHtml(author)}</strong><small>${this.formatDateFull(c.resolvedAt || c.createdAt)}</small></div>
+          <span class="history-result${rejected ? ' rejected' : ''}">${rejected ? 'Rejected' : 'Resolved'}</span></header>
+          ${c.highlightedText ? `<blockquote>${this.escapeHtml(c.highlightedText)}</blockquote>` : ''}
+          <p>${this.escapeHtml(c.text || '')}</p></article>`;
+      }).join('') : '<p class="history-state">No resolved comments yet.</p>';
+    } catch {
+      if (token === this._commentHistoryRequest) list.innerHTML = '<p class="history-state" role="alert">Couldn’t load comments. Close and reopen to try again.</p>';
     }
   },
 

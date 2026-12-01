@@ -10,7 +10,7 @@ test('cohorts count people once, exclude trials, include guest drafts and limit 
     payments: [{userId:'b',state:'paid',paidAt:'2026-11-10T00:00:00Z'}],
     guests: [{startedAt:'2026-11-19T00:00:00Z',claimed:true},{startedAt:'2026-11-19T00:00:00Z',claimed:false}]
   }, now);
-  assert.deepEqual(report.cohorts[0], {week:'2026-11-09',signups:2,started:1,completed:1,returned:1,checkout:1,paid:1,mature:2});
+  assert.deepEqual(report.cohorts[0], {week:'2026-11-09',signups:2,started:1,completed:1,finishedSessions:1,writingSeconds:0,repeatCompletion:0,returned:1,checkout:1,paid:1,mature:2});
   assert.deepEqual(report.guestLast7Days, {started:2,saved:1});
 });
 
@@ -33,6 +33,6 @@ test('funnel endpoint requires an admin and returns only aggregates', {skip:proc
     const body = await res.json();
     assert.ok(Array.isArray(body.cohorts));
     assert.deepEqual(Object.keys(body.guestLast7Days).sort(), ['saved','started']);
-    assert.ok(body.cohorts.every(c => Object.keys(c).every(k => ['week','signups','started','completed','returned','checkout','paid','mature'].includes(k))));
+    assert.ok(body.cohorts.every(c => Object.keys(c).every(k => ['week','signups','started','completed','finishedSessions','writingSeconds','repeatCompletion','returned','checkout','paid','mature'].includes(k))));
   } finally { await new Promise(resolve => server.close(resolve)); await pool.end(); }
 });

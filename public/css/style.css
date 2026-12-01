@@ -21159,3 +21159,6 @@ body.landing.dream-landing .footer-bottom p:last-child {
 .uzs-price-offer strong {
   font-weight: 700;
 }
+
+a.hero-visual { display: block; color: inherit; text-decoration: none; }
+a.hero-visual:focus-visible { outline: 3px solid #246244; outline-offset: 5px; }

@@ -55,11 +55,12 @@
   <link rel="stylesheet" href="/css/staging-surfaces.css?v=3">
   <link rel="stylesheet" href="/css/sidebar-redesign.css?v=2">
   <link rel="stylesheet" href="/css/workspace-pages.css?v=staging-dashboard-2">
-  <link rel="stylesheet" href="/css/app-editorial.css?v=staging-dashboard-2">
-  <link rel="stylesheet" href="/css/app-surfaces.css?v=staging-dashboard-2">
-  <link rel="stylesheet" href="/css/session-workspace.css?v=focus-paper-2">
+  <link rel="stylesheet" href="/css/app-editorial.css?v=stage-dec1-2">
+  <link rel="stylesheet" href="/css/app-surfaces.css?v=stage-dec1-2">
+  <link rel="stylesheet" href="/css/session-workspace.css?v=stage-dec1-2">
   <link rel="stylesheet" href="/css/session-tour.css?v=aristotle-hover-1">
   <link rel="stylesheet" href="/css/auth-editorial.css?v=3">
+  <link rel="stylesheet" href="/css/story-reader.css?v=1">
 </head>
 <body class="glow-dashboard">
   <p id="app-load-status" role="status">Opening iWrite…</p>
@@ -603,9 +604,11 @@
 
         <!-- DUELS VIEW -->
         <div id="view-duels" class="view" style="display:none">
-          <div class="dashboard-header">
+          <div class="dashboard-header writing-page-heading"><div>
             <h1>Writing Duels</h1>
             <p>Challenge friends or get matched with anyone. Whoever leaves first loses. Last one standing wins.</p>
+            </div>
+            <button class="btn btn-primary btn-large duel-big-btn" id="new-duel-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:6px"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5"/><path d="M5 14l4 4"/><path d="M7 17l-4 4"/><path d="M3 19l2 2"/></svg>Challenge a friend</button>
           </div>
 
           <!-- Matchmaking section -->
@@ -649,9 +652,6 @@
             </div>
           </div>
 
-          <div class="duel-challenge-cta">
-            <button class="btn btn-primary btn-large duel-big-btn" id="new-duel-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:6px"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5"/><path d="M5 14l4 4"/><path d="M7 17l-4 4"/><path d="M3 19l2 2"/></svg>Challenge a Friend</button>
-          </div>
           <div id="duel-requests-section" style="display:none;margin-bottom:32px">
             <h3 class="duel-section-title">📩 Challenge Requests <span id="duel-request-count" class="duel-count-badge"></span></h3>
             <div id="duel-requests-list"></div>
@@ -930,13 +930,17 @@
         </div>
         <!-- UPGRADE VIEW -->
         <div id="view-upgrade" class="view" style="display:none;position:relative">
-          <button class="sub-history-btn" id="sub-history-btn" title="Subscription history" aria-label="Subscription history">
-            <span style="font-size:14px">&#x1F4DC;</span> History
-          </button>
-          <div class="upgrade-hero">
+          <div class="upgrade-hero writing-page-heading"><div>
             <h1 class="upgrade-title">Write without the daily limit</h1>
             <p class="upgrade-subtitle">Three sessions a day with Free. Unlimited sessions, flexible timers and more room to write with Pro.</p>
             <div class="upgrade-pay-logos" id="upgrade-pay-logos"></div>
+            </div>
+            <div class="upgrade-hero">
+            <h1 class="upgrade-title">Subscription plans</h1>
+            <div class="upgrade-plan-controls">
+              <div id="upgrade-periods" role="group" aria-label="Pro billing period"></div>
+              <button class="sub-history-btn" id="sub-history-btn" type="button" aria-label="Subscription history">History</button>
+            </div>
           </div>
           <div class="upgrade-cards" id="upgrade-plan-cards"></div>
           <div class="upgrade-payments" id="upgrade-payments"></div>
@@ -1160,6 +1164,7 @@
                 <span class="menu-row-label">Target words</span>
                 <input type="number" id="editor-target-words" class="menu-row-input" min="0" max="50000" placeholder="##">
               </div>
+              <button type="button" class="menu-row" id="tools-device-paste"><span class="menu-row-label">Paste from device</span></button>
               <button class="menu-row" id="tools-comment-history-row" style="display:none">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="9" y1="14" x2="13" y2="14"/></svg>
                 <span class="menu-row-label">Comment history</span>
@@ -1270,10 +1275,10 @@
               <div id="yt-player-container" class="audio-yt-player" hidden></div>
             </div>
           </div>
-          <button class="doc-action-btn" id="editor-copy-btn" title="Copy to clipboard" style="width:30px;height:30px;flex-shrink:0;display:none">
+          <button class="doc-action-btn" id="editor-copy-btn" title="Copy draft inside iWrite" style="width:30px;height:30px;flex-shrink:0;display:none">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
           </button>
-          <button class="doc-action-btn" id="editor-comment-history-btn" title="Comment History" style="display:none;width:30px;height:30px;flex-shrink:0">
+          <button class="doc-action-btn" id="editor-comment-history-btn" title="Comment history" aria-label="Comment history" aria-haspopup="dialog" aria-controls="comment-history-modal" style="display:none;width:30px;height:30px;flex-shrink:0">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="9" y1="14" x2="13" y2="14"/></svg>
           </button>
           <button class="btn btn-primary btn-small chrome-el" id="editor-save-btn">Complete</button>
@@ -1856,14 +1861,20 @@
   </div>
 
   <!-- COMMENT HISTORY SIDEBAR (right panel) -->
+  <dialog id="device-paste-dialog" aria-labelledby="device-paste-title">
+    <h3 id="device-paste-title">Paste from device</h3>
+    <label for="device-paste-source">Paste here to insert at your cursor.</label>
+    <textarea id="device-paste-source" rows="2"></textarea>
+    <button type="button" id="device-paste-cancel">Cancel</button>
+  </dialog>
   <div class="right-sidebar-overlay" id="comment-history-sidebar-overlay"></div>
-  <div class="right-sidebar" id="comment-history-modal">
+  <div class="right-sidebar" id="comment-history-modal" role="dialog" aria-modal="true" aria-labelledby="history-comments-heading" inert>
     <div class="right-sidebar-header">
-      <h3>Comment History</h3>
+      <h3 id="history-comments-heading">Comment history</h3>
       <button class="right-sidebar-close" id="comment-history-close" aria-label="Close">&times;</button>
     </div>
     <div class="right-sidebar-body">
-      <p style="color:var(--text-muted);font-size:13px;margin-bottom:12px">Resolved comments for this document.</p>
+      <p class="history-description">Resolved comments for this document.</p>
       <div id="comment-history-list"></div>
     </div>
   </div>
@@ -1923,18 +1934,20 @@
   </div>
 
   <script src="/js/notification-policy.js?v=1"></script>
-  <script src="/js/api.js?v=aristotle-account-1"></script>
+  <script src="/js/api.js?v=stage-dec1-2"></script>
   <script src="/js/tree.js?v=18"></script>
   <script src="/js/monsters.js?v=18"></script>
-  <script src="/js/feedback.js?v=optional-feedback-2"></script>
-  <script src="/js/editor.js?v=tour-paused-1"></script>
-  <script src="/js/session-tour.js?v=tour-paused-1"></script>
-  <script src="/js/app.js?v=tour-paused-1"></script>
+  <script src="/js/feedback.js?v=stage-dec1-2"></script>
+  <script src="/js/writing-html.js?v=1"></script>
+  <script src="/js/writing-clipboard.js?v=1"></script>
+  <script src="/js/editor.js?v=stage-dec1-2"></script>
+  <script src="/js/session-tour.js?v=stage-dec1-2"></script>
+  <script src="/js/app.js?v=stage-dec1-2"></script>
   <script src="/js/stories.js?v=26"></script>
   <script src="/js/paper-zoom.js?v=5"></script>
-  <script src="/js/glow-widgets.js?v=staging-dashboard-2"></script>
+  <script src="/js/glow-widgets.js?v=stage-dec1-2"></script>
   <script src="/js/staging-chrome.js?v=6"></script>
-  <script src="/js/workspace-pages.js?v=staging-dashboard-2"></script>
+  <script src="/js/workspace-pages.js?v=stage-dec1-2"></script>
   <script>
     fetch('/api/version').then(r => r.json()).then(d => {
       const el = document.getElementById('version-tag');

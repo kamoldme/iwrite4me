@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const { v4: uuid } = require('uuid');
 const { pool } = require('../utils/storage');
 const { authenticate } = require('../middleware/auth');
-const { sanitizeDocumentHtml } = require('../utils/sanitize-html');
+const { sanitizeDocumentHtml, wordCountFromHtml } = require('../utils/sanitize-html');
 const { cloudflareVisitor, isCloudflareEdge } = require('../utils/live-map');
 const router = express.Router();
 
@@ -81,11 +81,13 @@ router.post('/claim', authenticate, async (req, res) => {
       return res.status(404).json({ error: 'Account not found. Your draft remains on this device.' });
     }
     const clean = sanitizeDocumentHtml(content);
-    const words = clean.replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').trim().split(/\s+/).filter(Boolean).length;
+    const words = wordCountFromHtml(clean);
     const now = new Date().toISOString();
     const creditedWords = Math.min(words, 1500);
-    const duration = Math.min(1800, Math.floor(creditedWords / 3 * 60), Math.max(0, Math.floor((Date.now() - new Date(row.started_at).getTime()) / 1000)));
-    const xpEarned = Math.floor(creditedWords * 0.5) + Math.floor(duration / 60) * 2;
+    const elapsed = Math.max(0, Math.floor((Date.now() - new Date(row.started_at).getTime()) / 1000));
+    const duration = Math.min(1800, elapsed, Number.isFinite(req.body.duration) ? Math.max(0, Math.floor(req.body.duration)) : elapsed);
+    const creditedSeconds = Math.min(duration, Math.floor(creditedWords / 3 * 60));
+    const xpEarned = Math.floor(creditedWords * 0.5) + Math.floor(creditedSeconds / 60) * 2;
     const document = {
       id: row.document_id, userId: req.user.id,
       title: typeof title === 'string' ? title.trim().slice(0, 200) || 'Untitled' : 'Untitled',

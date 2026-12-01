@@ -25,9 +25,10 @@ const SessionFeedback = {
       summary.appendChild(next);
     }
     screen.classList.add('completion-sequence');
+    screen.querySelector('.completion-navigation').appendChild(document.getElementById('sc-dashboard'));
     screen.dataset.phase = 'title';
     document.getElementById('sc-new-session').textContent = 'START AGAIN';
-    document.getElementById('sc-dashboard').textContent = 'GO TO DASHBOARD';
+    document.getElementById('sc-dashboard').textContent = 'Go to dashboard';
     document.getElementById('sc-dashboard').classList.replace('btn-ghost', 'btn-primary');
     this.setNavigation(false);
     document.getElementById('completion-next').hidden = true;
@@ -81,7 +82,7 @@ const SessionFeedback = {
         <h3 id="feedback-question">How enjoyable was your writing session?</h3>
         <p class="feedback-intro">A quick rating helps us make iWrite better.</p>
         <fieldset class="feedback-stars"><legend class="feedback-sr-only">Rate your experience from 1 to 5 stars</legend>
-          ${['Not enjoyable', 'Could be better', 'Okay', 'Enjoyable', 'Loved it'].map((label, i) => `<label><input type="radio" name="rating" value="${i + 1}" aria-label="${i + 1} ${i ? 'stars' : 'star'} — ${label}"><span aria-hidden="true">★</span></label>`).join('')}
+          ${['Not enjoyable', 'Could be better', 'Okay', 'Enjoyable', 'Loved it'].map((label, i) => `<label><input type="radio" name="rating" value="${i + 1}" aria-label="${i + 1} ${i ? 'stars' : 'star'} — ${label}"><svg aria-hidden="true" viewBox="0 0 24 24" width="32" height="32"><path d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z"/></svg></label>`).join('')}
         </fieldset>
         <p id="feedback-rating-label" class="feedback-hint" aria-live="polite">Choose 1–5 stars (optional)</p>
         <div id="feedback-comment-wrap">
@@ -91,6 +92,10 @@ const SessionFeedback = {
         </div>
         <p id="feedback-error" role="alert"></p>
       </form>`;
+      const footer = document.createElement('div');
+      footer.className = 'feedback-footer';
+      footer.appendChild(document.getElementById('sc-dashboard'));
+      card.appendChild(footer);
       screen.querySelector('.completion-summary').setAttribute('aria-hidden', 'true');
       card.hidden = false;
       screen.dataset.phase = 'feedback';
@@ -111,7 +116,7 @@ const SessionFeedback = {
       if (this.isCurrent(generation)) {
         next.disabled = false;
         next.textContent = 'Try again';
-        document.getElementById('sc-dashboard').textContent = 'GO TO DASHBOARD';
+        document.getElementById('sc-dashboard').textContent = 'Go to dashboard';
         this.setNavigation(true);
       }
     }
