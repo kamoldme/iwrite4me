@@ -472,7 +472,6 @@ const Editor = {
 
     const size = document.getElementById('fmt-size-label');
     const styles = document.getElementById('fmt-paragraph');
-    const layout = document.getElementById('fmt-layout');
     const restore = () => {
       this.textarea.focus();
       const range = this._formatRange;
@@ -482,7 +481,7 @@ const Editor = {
         sel.addRange(range);
       }
     };
-    for (const control of [size, styles, layout]) {
+    for (const control of [size, styles]) {
       control.onpointerdown = () => this._rememberFormatRange();
     }
     size.onchange = () => {
@@ -497,14 +496,6 @@ const Editor = {
       const tag = styles.value;
       restore();
       document.execCommand('formatBlock', false, tag);
-      this.updateFormatButtons();
-    };
-    layout.onchange = () => {
-      const [name, value] = layout.value.split(':');
-      restore();
-      if (value) this._spaceParagraphs(name, value);
-      else if (name) document.execCommand(name);
-      layout.value = '';
       this.updateFormatButtons();
     };
     this.textarea.addEventListener('input', this._finishPointSize, true);
@@ -552,18 +543,6 @@ const Editor = {
       font.style.fontSize = Editor._pendingPointSize + 'pt';
     }
     if (fonts.length) Editor._pendingPointSize = null;
-  },
-
-  _spaceParagraphs(property, value) {
-    if (!this._selectionElement()) return;
-    const blocks = 'p, div, li, blockquote, h1, h2, h3, h4, h5, h6';
-    const sel = window.getSelection();
-    if (this._selectionElement().closest(blocks) === this.textarea) document.execCommand('formatBlock', false, 'p');
-    const range = sel.getRangeAt(0);
-    const selected = Array.from(this.textarea.querySelectorAll(blocks)).filter(block =>
-      range.intersectsNode(block) && !block.querySelector(blocks));
-    selected.forEach(block => { block.style[property] = value; });
-    if (selected.length) this.textarea.dispatchEvent(new Event('input', { bubbles: true }));
   },
 
   _onSelectionChange() {

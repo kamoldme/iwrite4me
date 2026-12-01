@@ -9,7 +9,7 @@ const SessionTour = (() => {
     {
       panel: 'editor-tools-menu', targets: ['#tools-formatting-row'],
       title: 'Show or hide formatting',
-      text: 'Open Session tools and choose Formatting to show or hide the toolbar for headings, lists, and text styles.'
+      text: 'Open Session tools and choose Formatting to show or hide the toolbar for headings, font sizes, and text styles.'
     },
     {
       requires: '#editor-tabs-rail', targets: ['#editor-tab-new'],
