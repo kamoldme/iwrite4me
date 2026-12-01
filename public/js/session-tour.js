@@ -44,7 +44,7 @@ const SessionTour = (() => {
     {
       targets: ['#editor-timer', '#editor-timer-toggle'],
       title: 'Your 30-minute test run',
-      text: 'You can switch tabs freely here. In a signed-in timed session, leaving starts a countdown. If it runs out, your session draft is deleted.'
+      text: 'You can switch tabs freely here. In a signed-in timed session, leaving the tab starts a countdown. If you don’t return in time, your draft is deleted. That risk gives you a reason to stay and focus on your writing.'
     },
     {
       panel: 'editor-tools-menu', targets: ['.editor-quick-controls'],
