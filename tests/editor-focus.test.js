@@ -76,3 +76,29 @@ test('return after a suspended grace countdown applies the session deadline', ()
   f.returnToTab();
   assert.equal(abandoned, true);
 });
+
+test('a tour replay pauses the clock and resumes from the same elapsed time', () => {
+  let now = 10000;
+  let intervals = 0;
+  const sandbox = {
+    Date: { now: () => now },
+    window: { addEventListener() {}, removeEventListener() {} },
+    document: { hidden: false, hasFocus: () => true },
+    clearInterval() {}, setInterval() { return ++intervals; }
+  };
+  const source = fs.readFileSync(path.join(__dirname, '../public/js/editor.js'), 'utf8');
+  const editor = vm.runInNewContext(source + '\nEditor', sandbox);
+  Object.assign(editor, { active: true, startTime: 1000, timerInterval: 7, _saveSessionState() {}, updateTimer() {} });
+  editor.pauseForTour();
+  now += 6500;
+  assert.equal(editor.timerInterval, null);
+  assert.equal(now - editor.startTime - editor._effectivePaused(), 9000);
+  editor.onTabLeave();
+  assert.equal(editor.tabCountdown, null);
+  editor.resumeAfterTour();
+  editor.resumeAfterTour();
+  assert.equal(intervals, 1);
+  assert.equal(now - editor.startTime - editor._effectivePaused(), 9000);
+  now += 1200;
+  assert.equal(now - editor.startTime - editor._effectivePaused(), 10200);
+});

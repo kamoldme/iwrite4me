@@ -42,7 +42,7 @@ const SessionTour = (() => {
 
   function canReplay() {
     return !!App.user?.id && !Editor._guestTrial && Editor.active
-      && Editor.mode === 'normal' && Editor.duration > 0 && !sessionStorage.getItem('activeDuel');
+      && !Editor.tabCountdown && !Editor._completing && Editor.mode === 'normal' && Editor.duration > 0 && !sessionStorage.getItem('activeDuel');
   }
 
   async function maybeShow(user, duration) {
@@ -127,6 +127,7 @@ const SessionTour = (() => {
     status?.classList.remove('chrome-hidden');
     document.body.classList.add('aristotle-tour-open');
     tour.showModal();
+    if (!beforeStart) Editor.pauseForTour();
 
     const spotlight = tour.querySelector('.aristotle-tour-spotlight');
     const card = tour.querySelector('.aristotle-tour-card');
@@ -195,7 +196,7 @@ const SessionTour = (() => {
       if (step.panel) document.getElementById(step.panel).scrollTop = 0;
       progress.textContent = (index + 1) + ' of ' + itinerary.length;
       heading.textContent = step.title;
-      copy.textContent = !beforeStart && index === 0 ? step.text + ' Your session keeps running during this replay.' : step.text;
+      copy.textContent = !beforeStart && index === 0 ? step.text + ' Your timer is paused during this tour.' : step.text;
       back.hidden = index === 0;
       next.textContent = index < itinerary.length - 1 ? 'Next' : beforeStart ? 'Start writing' : 'Done';
       place();
@@ -273,6 +274,7 @@ const SessionTour = (() => {
             release();
           }
         } else if (editor.classList.contains('active')) {
+          Editor.resumeAfterTour();
           Editor._lastMove = Date.now();
           returnFocus?.focus();
         }

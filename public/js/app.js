@@ -243,21 +243,7 @@ const App = {
     } catch (error) {
       // Keep the only local copy and offer an explicit retry on the next visit.
       this.toast('Your draft is still on this device; we could not save it yet. Refresh to retry.', 'error');
-      const backup = document.createElement('button');
-      backup.className = 'btn btn-ghost btn-small';
-      backup.textContent = 'Copy your unsaved draft';
-      backup.addEventListener('click', () => this.copyGuestDraft());
-      document.querySelector('#view-dashboard')?.prepend(backup);
     }
-  },
-
-  async copyGuestDraft() {
-    try {
-      const trial = JSON.parse(localStorage.getItem('iwrite_guest_trial') || '{}');
-      const text = new DOMParser().parseFromString(trial.content || '', 'text/html').body.textContent;
-      await navigator.clipboard.writeText(text);
-      alert('Your draft was copied.');
-    } catch { alert('Could not copy the draft. Please enable clipboard access and try again.'); }
   },
 
   showAuth() {
@@ -271,12 +257,6 @@ const App = {
       notice.className = 'auth-sub';
       notice.textContent = 'Your writing is kept on this device. Register or sign in to save it to your account.';
       document.querySelector('.auth-card')?.prepend(notice);
-      const copy = document.createElement('button');
-      copy.type = 'button';
-      copy.className = 'btn btn-ghost btn-small';
-      copy.textContent = 'Copy draft';
-      copy.addEventListener('click', () => this.copyGuestDraft());
-      notice.after(copy);
     }
   },
 

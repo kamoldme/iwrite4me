@@ -3,6 +3,7 @@ const Editor = {
   mode: 'normal',
   duration: 15,
   startTime: null,
+  _tourPausedAt: null,
   documentId: null,
   autoSaveInterval: null,
   timerInterval: null,
@@ -63,7 +64,7 @@ const Editor = {
       localStorage.setItem('editor_session', JSON.stringify({
         active: true,
         documentId: this.documentId,
-        startTime: this.startTime,
+        startTime: this.startTime + this._tourPauseDuration(),
         duration: this.duration,
         mode: this.mode,
         lastKeystroke: this.lastKeystroke,
@@ -867,8 +868,34 @@ const Editor = {
   },
 
   // Total ms the session has been paused (tab hidden); subtract from all elapsed calculations
+  _tourPauseDuration() {
+    return this._tourPausedAt === null ? 0 : Math.max(0, Date.now() - this._tourPausedAt);
+  },
+
+  pauseForTour() {
+    this._tourPausedAt = Date.now();
+    clearInterval(this.timerInterval);
+    this.timerInterval = null;
+    this._saveSessionState();
+    window.addEventListener('pagehide', this._saveTourOnExit);
+  },
+
+  _saveTourOnExit() { Editor._saveSessionState(); },
+
+  resumeAfterTour() {
+    window.removeEventListener('pagehide', this._saveTourOnExit);
+    if (this._tourPausedAt === null) return;
+    this.startTime += this._tourPauseDuration();
+    this._tourPausedAt = null;
+    if (!this.active || this.abandoned) return;
+    this._saveSessionState();
+    this.updateTimer();
+    this.timerInterval = setInterval(() => this.updateTimer(), 100);
+    if (document.hidden || !document.hasFocus()) this.onTabLeave();
+  },
+
   _effectivePaused() {
-    return (this._pausedMs || 0) + (this._pauseStart ? Date.now() - this._pauseStart : 0);
+    return this._tourPauseDuration() + (this._pausedMs || 0) + (this._pauseStart ? Date.now() - this._pauseStart : 0);
   },
 
   _primeTabAlarm() {
@@ -917,7 +944,7 @@ const Editor = {
   },
 
   onTabLeave() {
-    if (this.abandoned || !this.active) return;
+    if (this._tourPausedAt !== null || this.abandoned || !this.active) return;
     if (this.mode === 'zen') {
       // In zen mode, pause the session timer instead of threatening deletion
       if (!this._pauseStart) this._pauseStart = Date.now();
@@ -941,6 +968,7 @@ const Editor = {
   },
 
   onTabReturn() {
+    if (this._tourPausedAt !== null) return;
     this._stopTabAlarm();
     // Accumulate paused time (zen mode)
     if (this._pauseStart) {
@@ -2833,6 +2861,8 @@ const Editor = {
   },
 
   cleanup() {
+    this._tourPausedAt = null;
+    window.removeEventListener('pagehide', this._saveTourOnExit);
     this._stopTabAlarm();
     App._closeSessionPopovers?.();
     this.active = false;
