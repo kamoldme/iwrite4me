@@ -136,12 +136,13 @@ async function updateOne(filename, predicate, updates) {
   const items = rows.map(r => r.data);
   const item = items.find(predicate);
   if (!item) return null;
-  const updated = { ...item, ...updates };
-  await pool.query(
-    `UPDATE ${table} SET data = $1 WHERE id = $2`,
-    [JSON.stringify(updated), item.id]
+  // Merge only changed properties at write time. Concurrent autosaves and
+  // account updates must preserve a completion already committed by another request.
+  const result = await pool.query(
+    `UPDATE ${table} SET data = data || $1::jsonb WHERE id = $2 RETURNING data`,
+    [JSON.stringify(updates), item.id]
   );
-  return updated;
+  return result.rows[0]?.data || null;
 }
 
 async function deleteOne(filename, predicate) {

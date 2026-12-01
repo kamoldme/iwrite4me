@@ -321,20 +321,7 @@ const Editor = {
     const isDuel = !!sessionStorage.getItem('activeDuel');
     const saveBtn = document.getElementById('editor-save-btn');
     saveBtn.style.display = (mode === 'dangerous' || isDuel) ? 'none' : 'inline-flex';
-    // Gray out Complete button if early complete limit reached (skip during maintenance and word limit)
-    const currentMonth = new Date().toISOString().slice(0, 7);
     const maintenanceActive = App._maintActive;
-    const earlyUsed = (App.user.earlyCompletesMonth === currentMonth) ? (App.user.earlyCompletes || 0) : 0;
-    const earlyLimit = App.user.plan === 'premium' ? 15 : 3;
-    const atWordLimit = this.getWordCount() >= this.getWordLimit();
-    const isUnlimited = this.duration === 0;
-    if (earlyUsed >= earlyLimit && !maintenanceActive && !atWordLimit && !isUnlimited) {
-      saveBtn.classList.add('btn-disabled');
-      saveBtn.style.opacity = '0.4';
-    } else {
-      saveBtn.classList.remove('btn-disabled');
-      saveBtn.style.opacity = '';
-    }
     // Disable Copy button during sessions (allowed only during maintenance)
     const copyBtn = document.getElementById('editor-copy-btn');
     if (!maintenanceActive) {
@@ -1779,31 +1766,15 @@ const Editor = {
     // can't resume-and-complete it again (the "every refresh gives XP" bug).
     if (sessionExpired) this._clearSessionState();
 
-    // Check early complete limit (only when user clicks Complete, not when timer expires)
-    // Bypass during maintenance — unlimited saves/copies
-    // Bypass when word limit is reached — user can't write more, don't punish them
-    const maintenanceActive = App._maintActive;
-    const atWordLimit = this._totalWordCount() >= this.getWordLimit();
-    const isUnlimited = this.duration === 0;
-    const isEarly = !timerExpired && !this._isTimerExpired() && !atWordLimit && !isUnlimited;
-    if (isEarly && !maintenanceActive && this.mode !== 'zen') {
-      const user = App.user;
-      const currentMonth = new Date().toISOString().slice(0, 7); // "2026-03"
-      const usedThisMonth = (user.earlyCompletesMonth === currentMonth) ? (user.earlyCompletes || 0) : 0;
-      const earlyLim = user.plan === 'premium' ? 15 : 3;
-      if (usedThisMonth >= earlyLim) {
-        App.toast(`Early complete limit reached (${earlyLim}/month). Wait for the timer to finish.`, 'warning');
-        this._completing = false;
-        return;
-      }
-      const remaining = earlyLim - usedThisMonth;
-      const ok = await App.showConfirm(`Are you sure you want to end this session early? You will use 1 of your ${remaining} early finishes left this month.`);
-      if (!ok) {
-        this.active = true;
+    if (!sessionExpired && this.duration > 0 && this.mode !== 'zen' && this._totalWordCount() < this.getWordLimit()) {
+      const confirmed = await App.showConfirm('Finish this writing session now?');
+      if (!confirmed) {
         this._completing = false;
         return;
       }
     }
+    const elapsed = Math.max(0, Math.floor((Date.now() - this.startTime - this._effectivePaused()) / 1000));
+    const duration = this.duration > 0 ? Math.min(elapsed, this.duration * 60) : elapsed;
 
     // Task 10: If title is empty, prompt user to name it or keep as Untitled
     if (this._totalWordCount() > 0) {
@@ -1820,14 +1791,9 @@ const Editor = {
     }
 
     this.active = false;
-    this._earlyComplete = (this.mode === 'zen' || isUnlimited) ? false : isEarly;
     this.cleanup();
 
     const wordCount = this._totalWordCount();
-    const duration = sessionExpired && this.duration > 0
-      ? this.duration * 60
-      : Math.floor((Date.now() - this.startTime - this._effectivePaused()) / 1000);
-
     // If no words were written, silently discard — no XP, no streak, no stats
     if (wordCount === 0) {
       if (this.documentId) {
@@ -1850,7 +1816,6 @@ const Editor = {
     try {
       result = await API.completeSession(this.documentId, {
         wordCount, duration, xpEarned,
-        earlyComplete: !!this._earlyComplete,
         title: this.titleInput.value,
         content: this._serializeTabs(),
         tabFonts: this._serializeTabFonts(),
@@ -1880,25 +1845,19 @@ const Editor = {
     }
 
     // Auto-refresh sessions tab so new doc appears immediately
-    // Sync user data (includes earlyCompletes count)
     if (result.user) App.user = { ...App.user, ...result.user };
-
-    // Toast early complete usage
-    if (this._earlyComplete && result.user) {
-      if (App._maintActive) {
-        App.toast('Unlimited early finish', 'info');
-      } else {
-        const currentMonth = new Date().toISOString().slice(0, 7);
-        const used = (result.user.earlyCompletesMonth === currentMonth) ? (result.user.earlyCompletes || 0) : 0;
-        const elim = (result.user.plan === 'premium') ? 15 : 3;
-        App.toast(`Early finish used (${used}/${elim} this month)`, 'info');
-      }
-    }
 
     App._docsCacheDirty = true;
     App.refreshSessionQuota();
     try { await App.loadDocuments(true); } catch {}
-    this.showComplete(wordCount, duration, xpEarned, result.user);
+    if (!result.document) {
+      document.getElementById('status-bar').style.display = 'none';
+      this.container.classList.remove('active');
+      document.body.classList.remove('editor-active');
+      App.toast('Session discarded — no words written', 'info');
+      return;
+    }
+    this.showComplete(result.document.wordCount, result.document.duration, result.document.xpEarned, result.user);
     SessionFeedback.show(result.document?.id);
     // Show admin-awarded PRO congrats after session wraps up
     setTimeout(() => App.checkPendingProCongrats(), 1200);

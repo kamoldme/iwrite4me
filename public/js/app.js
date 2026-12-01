@@ -208,7 +208,7 @@ const App = {
       window.location.href = '/';
       return;
     }
-    this.user = { name: 'Guest', plan: 'premium', earlyCompletes: 0 };
+    this.user = { name: 'Guest', plan: 'premium' };
     document.getElementById('auth-view').style.display = 'none';
     document.getElementById('app-view').style.display = 'block';
     document.documentElement.classList.remove('app-loading');
@@ -5876,8 +5876,6 @@ const App = {
     const avatarUsernameEl = document.getElementById('profile-avatar-username');
     if (avatarUsernameEl) avatarUsernameEl.textContent = `@${this.user.username || ''}`;
 
-    // Plan row — highlighted box below the avatar block, matching the
-    // design's "Free plan · N early completes left / Go Pro" treatment.
     const planInfoEl = document.getElementById('profile-plan-info');
     if (planInfoEl) {
       const isPro = this.user.plan === 'premium';
@@ -5888,10 +5886,7 @@ const App = {
         }
         planInfoEl.innerHTML = `<span>Pro plan · ${expiryText}</span>`;
       } else {
-        const currentMonth = new Date().toISOString().slice(0, 7);
-        const used = (this.user.earlyCompletesMonth === currentMonth) ? (this.user.earlyCompletes || 0) : 0;
-        const left = Math.max(0, 3 - used);
-        planInfoEl.innerHTML = `<span>Free plan · ${left} early complete${left === 1 ? '' : 's'} left</span><button class="pill pill-a" id="settings-go-pro-btn">Go Pro</button>`;
+        planInfoEl.innerHTML = `<span>Free plan</span><button class="pill pill-a" id="settings-go-pro-btn">Go Pro</button>`;
         const goProBtn = document.getElementById('settings-go-pro-btn');
         if (goProBtn) goProBtn.onclick = () => this.openPricing();
       }
@@ -8489,7 +8484,7 @@ const App = {
       { label: 'Custom danger inactivity timer', yes: true },
       { label: 'YouTube background music', yes: true },
       { label: 'Larger word & editing limits', yes: true },
-      { label: 'Larger early complete & copy limits', yes: true },
+      { label: 'Higher monthly copy limit', yes: true },
       { label: 'Folders & pinned documents', yes: true },
       { label: 'Export to PDF', yes: true },
       { label: 'Session analytics', yes: true },
@@ -8824,32 +8819,18 @@ const App = {
       this._maintShutdown = data.shutdownReady;
       if (data.remaining !== undefined) this._maintRemaining = data.remaining;
       this._renderMaintenanceBanner();
-      // Refresh copy & complete buttons when maintenance state changes
+      // Refresh the copy button when maintenance state changes
       if (wasActive !== data.active) this._refreshSessionButtons();
     } catch {}
   },
 
-  // Refresh copy + complete button states based on maintenance
   _refreshSessionButtons() {
     if (typeof Editor === 'undefined' || !Editor.active) return;
     const copyBtn = document.getElementById('editor-copy-btn');
-    const saveBtn = document.getElementById('editor-save-btn');
-    if (this._maintActive) {
-      // Maintenance ON — enable copy, enable complete
-      if (copyBtn) { copyBtn.classList.remove('btn-disabled'); copyBtn.style.opacity = ''; copyBtn.style.cursor = ''; }
-      if (saveBtn) { saveBtn.classList.remove('btn-disabled'); saveBtn.style.opacity = ''; }
-    } else {
-      // Maintenance OFF — disable copy, re-check complete limit
-      if (copyBtn) { copyBtn.classList.add('btn-disabled'); copyBtn.style.opacity = '0.4'; copyBtn.style.cursor = 'not-allowed'; }
-      if (saveBtn) {
-        const currentMonth = new Date().toISOString().slice(0, 7);
-        const earlyUsed = (this.user && this.user.earlyCompletesMonth === currentMonth) ? (this.user.earlyCompletes || 0) : 0;
-        const earlyLimit = (this.user && this.user.plan === 'premium') ? 15 : 3;
-        if (earlyUsed >= earlyLimit) {
-          saveBtn.classList.add('btn-disabled'); saveBtn.style.opacity = '0.4';
-        }
-      }
-    }
+    if (!copyBtn) return;
+    copyBtn.classList.toggle('btn-disabled', !this._maintActive);
+    copyBtn.style.opacity = this._maintActive ? '' : '0.4';
+    copyBtn.style.cursor = this._maintActive ? '' : 'not-allowed';
   },
 
   _tickMaintenanceBanner() {
@@ -10090,7 +10071,7 @@ const App = {
       html: `
         <p style="color:var(--text-muted);margin-bottom:16px">March 2026</p>
         <h4 style="margin-top:16px;margin-bottom:8px">Early Complete Limit</h4>
-        <p>Free accounts can end sessions early up to 5 times per month. Pro users get a larger limit.</p>
+        <p>This historical limit has since been retired.</p>
         <h4 style="margin-top:16px;margin-bottom:8px">Online Writers</h4>
         <p>See how many writers are online right now on your dashboard.</p>
         <h4 style="margin-top:16px;margin-bottom:8px">Mobile Improvements</h4>

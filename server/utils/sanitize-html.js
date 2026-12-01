@@ -161,4 +161,18 @@ function sanitizeMode(mode) {
   return ALLOWED_MODES.has(mode) ? mode : 'normal';
 }
 
-module.exports = { sanitizeDocumentHtml, sanitizeMode, ALLOWED_MODES };
+// Count inline styling as part of the same word and block or tab boundaries as spaces.
+function wordCountFromHtml(html) {
+  const text = String(html || '')
+    .replace(/<!--iwrite-tab:[\s\S]*?-->/g, ' ')
+    .replace(/<\/?(?:p|div|br|li|blockquote|h[1-6]|hr|pre)\b[^>]*>/gi, ' ')
+    .replace(/<[^>]*>/g, '');
+  return (decodeEntities(text).match(/\S+/g) || []).length;
+}
+
+function isCompletedSession(doc) {
+  const finished = doc.completed === true || (doc.completed == null && (doc.duration > 0 || doc.xpEarned > 0));
+  return finished && doc.wordCount > 0 && !doc.deleted && !doc.deletedBySystem && !doc.deactivatedByAdmin;
+}
+
+module.exports = { sanitizeDocumentHtml, sanitizeMode, ALLOWED_MODES, wordCountFromHtml, isCompletedSession };

@@ -1,5 +1,5 @@
 const express = require('express');
-const { sanitizeDocumentHtml, sanitizeMode } = require('../utils/sanitize-html');
+const { sanitizeDocumentHtml, sanitizeMode, wordCountFromHtml, isCompletedSession } = require('../utils/sanitize-html');
 const SESSION_FONTS = new Set(['sans', 'serif', 'mono', 'georgia', 'garamond', 'courier', 'dyslexic', 'fraunces', 'palatino', 'nunito', 'instrument', 'grotesk']);
 function validTabFonts(value) {
   return Array.isArray(value) && value.length <= 1000 && value.every(font => typeof font === 'string' && SESSION_FONTS.has(font));
@@ -25,25 +25,13 @@ const STREAK_MILESTONES = [7, 14, 30, 50, 100];
 const MIN_CREDITED_WPM = 3;
 const MAX_SESSION_SECONDS = 12 * 60 * 60;
 const SESSION_COMPLETE_GRACE_SECONDS = 30;
-const completionLocks = new Set();
-
-function countWordsFromHtml(value) {
-  return String(value || '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;|&#160;/gi, ' ')
-    .replace(/&[a-z0-9#]+;/gi, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .length;
-}
 
 function sanitizeCompletionStats({ doc, user, wordCount, duration, content, now = Date.now() }) {
   const submittedContent = sanitizeDocumentHtml(typeof content === 'string' ? content : (doc.content || ''));
-  const contentWordCount = countWordsFromHtml(submittedContent);
+  const contentWordCount = wordCountFromHtml(submittedContent);
   const fallbackWordCount = Math.max(0, Math.floor(Number(wordCount) || Number(doc.wordCount) || 0));
   const planWordLimit = user.plan === 'premium' ? 10000 : 1500;
-  const safeWordCount = Math.min(contentWordCount || fallbackWordCount, planWordLimit);
+  const safeWordCount = Math.min((typeof content === 'string' || doc.content ? contentWordCount : fallbackWordCount), planWordLimit);
 
   const requestedDuration = Math.max(0, Math.floor(Number(duration) || 0));
   const createdAtMs = new Date(doc.createdAt || 0).getTime();
@@ -51,10 +39,10 @@ function sanitizeCompletionStats({ doc, user, wordCount, duration, content, now 
     ? Math.max(0, Math.floor((now - createdAtMs) / 1000)) + SESSION_COMPLETE_GRACE_SECONDS
     : MAX_SESSION_SECONDS;
   const wordCap = Math.floor((safeWordCount / MIN_CREDITED_WPM) * 60);
-  const safeDuration = Math.min(requestedDuration, elapsedCap, wordCap, MAX_SESSION_SECONDS);
+  const safeDuration = Math.min(requestedDuration, elapsedCap, MAX_SESSION_SECONDS);
 
   const baseXP = Math.floor(safeWordCount * 0.5);
-  const timeBonus = Math.floor(safeDuration / 60) * 2;
+  const timeBonus = Math.floor(Math.min(safeDuration, wordCap) / 60) * 2;
   const modeBonus = doc.mode === 'dangerous' ? Math.floor(baseXP * 0.5) : 0;
   const safeXP = doc.mode === 'zen' ? 0 : baseXP + timeBonus + modeBonus;
 
@@ -373,7 +361,7 @@ router.patch('/:id', async (req, res) => {
   }
   if (req.body.content !== undefined) {
     updates.content = sanitizeDocumentHtml(String(req.body.content || ''));
-    updates.wordCount = updates.content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+    updates.wordCount = wordCountFromHtml(updates.content);
   }
   if (req.body.tabFonts !== undefined) updates.tabFonts = req.body.tabFonts;
   if (req.body.folder !== undefined) updates.folder = req.body.folder;
@@ -398,32 +386,21 @@ router.delete('/:id', async (req, res) => {
   res.json({ success: true });
 });
 
-router.post('/:id/complete', async (req, res) => {
-  const completionKey = `${req.user.id}:${req.params.id}`;
-  if (completionLocks.has(completionKey)) {
-    return res.status(409).json({ error: 'This session is already being completed' });
-  }
-  completionLocks.add(completionKey);
-
-  try {
+async function finishDocument(client, userId, documentId, body) {
   const {
     wordCount: submittedWordCount,
     duration: submittedDuration,
-    earlyComplete,
     content,
     title,
     tabFonts,
     activeWritingSeconds
-  } = req.body;
-  if (tabFonts !== undefined && !validTabFonts(tabFonts)) return res.status(400).json({ error: 'Invalid tab fonts' });
-  const doc = await findOne('documents.json', d => d.id === req.params.id && d.userId === req.user.id);
-  if (!doc) return res.status(404).json({ error: 'Document not found' });
-  const user = await findOne('users.json', u => u.id === req.user.id);
-  if (!user) return res.status(404).json({ error: 'User not found' });
+  } = body;
+  const user = (await client.query('SELECT data FROM users WHERE id = $1 FOR UPDATE', [userId])).rows[0]?.data;
+  const doc = (await client.query("SELECT data FROM documents WHERE id = $1 AND data->>'userId' = $2 FOR UPDATE", [documentId, userId])).rows[0]?.data;
+  if (!user || !doc || doc.deleted) return { missing: true };
 
   if (doc.completed) {
-    const { password: _, ...safeUser } = user;
-    return res.json({ document: doc, user: safeUser, alreadyCompleted: true });
+    return { document: doc, user, alreadyCompleted: true };
   }
 
   const sanitized = sanitizeCompletionStats({
@@ -437,28 +414,8 @@ router.post('/:id/complete', async (req, res) => {
 
   // Don't save empty sessions — delete the document entirely
   if (!wordCount || wordCount <= 0) {
-    await deleteOne('documents.json', d => d.id === req.params.id);
-    const { password: _, ...safeUser } = await findOne('users.json', u => u.id === req.user.id);
-    return res.json({ document: null, user: safeUser });
-  }
-
-  // Track early completes (3/month free, 15/month pro) — bypass during maintenance
-  if (earlyComplete) {
-    const ms = req.app.get('maintenanceState');
-    const maintenanceBypass = ms && ms.active;
-    const currentMonth = new Date().toISOString().slice(0, 7);
-    const usedThisMonth = (user.earlyCompletesMonth === currentMonth) ? (user.earlyCompletes || 0) : 0;
-    const earlyLimit = user.plan === 'premium' ? 15 : 3;
-    if (usedThisMonth >= earlyLimit && !maintenanceBypass) {
-      return res.status(429).json({ error: `Early complete limit reached (${earlyLimit}/month)` });
-    }
-    // Don't count against limit during maintenance
-    if (!maintenanceBypass) {
-      await updateOne('users.json', u => u.id === req.user.id, {
-        earlyCompletes: usedThisMonth + 1,
-        earlyCompletesMonth: currentMonth
-      });
-    }
+    await client.query('DELETE FROM documents WHERE id = $1', [documentId]);
+    return { document: null, user };
   }
 
   const completeUpdates = {
@@ -474,7 +431,7 @@ router.post('/:id/complete', async (req, res) => {
   if (tabFonts !== undefined) completeUpdates.tabFonts = tabFonts;
   if (title !== undefined) {
     let baseTitle = (title || '').trim() || 'Untitled';
-    const userDocs = await findMany('documents.json', d => d.userId === req.user.id && !d.deleted && d.id !== req.params.id);
+    const { rows: userDocs } = await client.query("SELECT data->>'title' AS title FROM documents WHERE data->>'userId' = $1 AND id <> $2 AND data->>'deleted' IS DISTINCT FROM 'true'", [userId, documentId]);
     const existingTitles = new Set(userDocs.map(d => d.title));
     let finalTitle = baseTitle;
     if (existingTitles.has(finalTitle)) {
@@ -484,7 +441,7 @@ router.post('/:id/complete', async (req, res) => {
     }
     completeUpdates.title = finalTitle;
   }
-  await updateOne('documents.json', d => d.id === req.params.id, completeUpdates);
+  await client.query('UPDATE documents SET data = data || $2::jsonb WHERE id = $1', [documentId, completeUpdates]);
 
   const today = new Date().toISOString().split('T')[0];
   const lastDate = user.lastWritingDate;
@@ -499,7 +456,7 @@ router.post('/:id/complete', async (req, res) => {
       newStreak = user.streak;
       newTreeStage = streakToTreeStage(newStreak);
     } else if (lastDate === yesterday) {
-      newStreak = user.streak + 1;
+      newStreak = (user.streak || 0) + 1;
       newTreeStage = streakToTreeStage(newStreak);
     } else {
       newStreak = 1;
@@ -510,7 +467,7 @@ router.post('/:id/complete', async (req, res) => {
   const totalWords = (user.totalWords || 0) + (wordCount || 0);
 
   const effectiveXP = isZen ? 0 : (xpEarned || 0);
-  const newXP = user.xp + effectiveXP;
+  const newXP = (user.xp || 0) + effectiveXP;
   const userUpdates = {
     xp: newXP,
     level: calcLevel(newXP),
@@ -519,7 +476,7 @@ router.post('/:id/complete', async (req, res) => {
   };
   if (!isZen) {
     userUpdates.streak = newStreak;
-    userUpdates.longestStreak = Math.max(user.longestStreak, newStreak);
+    userUpdates.longestStreak = Math.max(user.longestStreak || 0, newStreak);
     userUpdates.lastWritingDate = today;
     userUpdates.treeStage = newTreeStage;
   }
@@ -529,15 +486,37 @@ router.post('/:id/complete', async (req, res) => {
       userUpdates.achievements = [...existingAchievements, 'danger_zone'];
     }
   }
-  const updatedUser = await updateOne('users.json', u => u.id === req.user.id, userUpdates);
+  await client.query('UPDATE users SET data = data || $2::jsonb WHERE id = $1', [userId, userUpdates]);
+  return { document: { ...doc, ...completeUpdates }, user: { ...user, ...userUpdates }, previousUser: user };
 
+}
+
+router.post('/:id/complete', async (req, res, next) => {
+  if (req.body.tabFonts !== undefined && !validTabFonts(req.body.tabFonts)) return res.status(400).json({ error: 'Invalid tab fonts' });
+  let client;
+  let result;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    result = await finishDocument(client, req.user.id, req.params.id, req.body);
+    await client.query('COMMIT');
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    return next(error);
+  } finally {
+    client?.release();
+  }
+  if (result.missing) return res.status(404).json({ error: 'Document not found' });
+  const { document: completedDoc, user: updatedUser, previousUser, alreadyCompleted } = result;
+  const { password: _, ...safeUser } = updatedUser;
+  if (!previousUser) return res.json({ document: completedDoc, user: safeUser, alreadyCompleted });
+  const { wordCount, duration, xpEarned } = completedDoc;
   // Generate activities for friends feed
   try {
-    await generateActivities(req.user.id, user.name, user, { ...user, xp: newXP, totalWords, streak: newStreak }, wordCount, duration);
+    await generateActivities(req.user.id, updatedUser.name, previousUser, updatedUser, wordCount, duration);
   } catch (e) { /* activity generation is non-critical */ }
 
-  await logAction('session_completed', { docId: req.params.id, wordCount, duration, xpEarned }, req.user.id);
-  const completedDoc = await findOne('documents.json', d => d.id === req.params.id);
+  await logAction('session_completed', { docId: req.params.id, wordCount, duration, xpEarned }, req.user.id).catch(() => {});
   try {
     // If this document is part of a duel, send the duel-flavored notification
     // instead of the generic session-completed one.
@@ -552,11 +531,7 @@ router.post('/:id/complete', async (req, res) => {
       require('../telegram').notifySessionCompleted(safeUser, completedDoc, stats);
     }
   } catch {}
-  const { password: _, ...safeUser } = updatedUser;
   res.json({ document: completedDoc, user: safeUser });
-  } finally {
-    completionLocks.delete(completionKey);
-  }
 });
 
 router.get('/:id/comments', async (req, res) => {
@@ -689,16 +664,14 @@ router.get('/analytics/sessions', async (req, res) => {
   const isPro = user.plan === 'premium';
   const allDocs = await findMany('documents.json', d => d.userId === req.user.id);
   const docs = allDocs.filter(d => !d.deleted);
-  const completed = docs.filter(d => d.xpEarned > 0);
+  const completed = docs.filter(isCompletedSession);
 
   // ── Basic stats (all users) ──
   // Use user.totalSessions as source of truth (incremented on each completion)
-  const totalSessions = user.totalSessions || completed.length;
+  const totalSessions = user.totalSessions ?? completed.length;
   const totalWords = completed.reduce((s, d) => s + (d.wordCount || 0), 0);
-  const MIN_WPM = 3; // anti-gaming: cap credited time by words written
-  const effectiveSec = (d) => Math.min(Number(d.duration) || 0, ((d.wordCount || 0) / MIN_WPM) * 60);
-  const totalWritingTime = docs.filter(d => d.duration > 0).reduce((s, d) => s + effectiveSec(d), 0);
-
+  const elapsedSeconds = d => Math.max(0, Number(d.duration) || 0);
+  const totalWritingTime = completed.reduce((s, d) => s + elapsedSeconds(d), 0);
   // ── Personal Records ──
   // Longest session (by duration)
   const longestSession = completed.reduce((best, d) => {
@@ -812,8 +785,8 @@ router.get('/analytics/sessions', async (req, res) => {
     const lmWords = lastMonth.reduce((s, d) => s + (d.wordCount || 0), 0);
     const tmSessions = thisMonth.length;
     const lmSessions = lastMonth.length;
-    const tmTime = thisMonth.reduce((s, d) => s + effectiveSec(d), 0);
-    const lmTime = lastMonth.reduce((s, d) => s + effectiveSec(d), 0);
+    const tmTime = thisMonth.reduce((s, d) => s + elapsedSeconds(d), 0);
+    const lmTime = lastMonth.reduce((s, d) => s + elapsedSeconds(d), 0);
 
     const pctChange = (curr, prev) => prev > 0 ? Math.round(((curr - prev) / prev) * 100) : (curr > 0 ? 100 : 0);
 
@@ -845,7 +818,7 @@ router.get('/analytics/sessions', async (req, res) => {
   // Average time before fail (failed dangerous sessions)
   const dangerFailed = dangerSessions.filter(d => !d.xpEarned || d.xpEarned === 0);
   const avgTimeBeforeFail = dangerFailed.length > 0
-    ? Math.round(dangerFailed.reduce((s, d) => s + effectiveSec(d), 0) / dangerFailed.length)
+    ? Math.round(dangerFailed.reduce((s, d) => s + elapsedSeconds(d), 0) / dangerFailed.length)
     : null;
 
   const dangerReport = {
