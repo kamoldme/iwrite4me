@@ -1,3 +1,11 @@
+/* Only the writing desk scrolls while the session covers the window. */
+html:has(body.editor-active), body.editor-active {
+  height: 100dvh;
+  overflow: clip;
+  overscroll-behavior: none;
+  background: var(--ui-page);
+}
+
 /* First session design pass: shared colors and chrome, with authored type,
    timing, danger feedback, progress, focus and visibility behavior retained. */
 body.glow-dashboard #editor-container{

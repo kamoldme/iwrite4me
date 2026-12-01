@@ -1451,26 +1451,6 @@ const App = {
     document.getElementById('editor-edit-btn').addEventListener('click', () => Editor.enterEditMode());
     document.getElementById('editor-save-edit-btn').addEventListener('click', () => Editor.saveEdits());
 
-    // Editor toolbar: page zoom +/-
-    const ZOOM_MIN = 0.5, ZOOM_MAX = 1.25, ZOOM_STEP = 0.1;
-    const applyPageZoom = (z) => {
-      document.body.style.zoom = z;
-      try { localStorage.setItem('iwrite_page_zoom', String(z)); } catch {}
-    };
-    const getPageZoom = () => {
-      const stored = parseFloat(localStorage.getItem('iwrite_page_zoom'));
-      return (stored && stored >= ZOOM_MIN && stored <= ZOOM_MAX) ? stored : 1.0;
-    };
-    applyPageZoom(getPageZoom());
-    const incBtn = document.getElementById('editor-font-inc');
-    const decBtn = document.getElementById('editor-font-dec');
-    if (incBtn) incBtn.addEventListener('click', () => {
-      applyPageZoom(Math.min(ZOOM_MAX, Math.round((getPageZoom() + ZOOM_STEP) * 10) / 10));
-    });
-    if (decBtn) decBtn.addEventListener('click', () => {
-      applyPageZoom(Math.max(ZOOM_MIN, Math.round((getPageZoom() - ZOOM_STEP) * 10) / 10));
-    });
-
     // Editor toolbar: theme toggle
     document.getElementById('editor-theme-btn').addEventListener('click', () => Editor.toggleEditorTheme());
 
