@@ -471,6 +471,7 @@ const Editor = {
       this.updateFormatButtons();
     };
     this.textarea.onfocusout = () => this._rememberFormatRange();
+    this.textarea.addEventListener('keydown', this._onSizeShortcut);
     this.textarea.addEventListener('input', this._finishPointSize, true);
     document.addEventListener('selectionchange', this._onSelectionChange);
   },
@@ -522,6 +523,12 @@ const Editor = {
       value = next;
     }
     return value;
+  },
+
+  _onSizeShortcut(event) {
+    if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || !['Comma', 'Period'].includes(event.code)) return;
+    event.preventDefault();
+    Editor._changeFontSize(event.code === 'Period' ? 1 : -1);
   },
 
   _changeFontSize(direction) {
@@ -733,11 +740,6 @@ const Editor = {
           return;
         }
       }
-    }
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && ['Period', 'Comma'].includes(e.code)) {
-      e.preventDefault();
-      Editor._changeFontSize(e.code === 'Period' ? 1 : -1);
-      return;
     }
     // Keyboard shortcuts for formatting
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
@@ -2045,6 +2047,7 @@ const Editor = {
 
   exitEditMode() {
     this.textarea.onfocusout = null;
+    this.textarea.removeEventListener('keydown', this._onSizeShortcut);
     document.removeEventListener('selectionchange', this._onSelectionChange);
     this.textarea.removeEventListener('input', this._finishPointSize, true);
     this._pointSizeCaret = null;
@@ -2920,6 +2923,7 @@ const Editor = {
     window.removeEventListener('beforeunload', this._onBeforeUnload);
     clearInterval(this._focusCheckInterval);
     this.textarea.onfocusout = null;
+    this.textarea.removeEventListener('keydown', this._onSizeShortcut);
     document.removeEventListener('selectionchange', this._onSelectionChange);
     document.getElementById('formatting-toolbar').style.display = 'none';
     document.getElementById('selection-popup').style.display = 'none';
