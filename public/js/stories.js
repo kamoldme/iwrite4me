@@ -1644,13 +1644,6 @@
     return App.formatDateFull ? App.formatDateFull(dateStr) : new Date(dateStr).toDateString();
   }
 
-  function notifIcon(type) {
-    if (type === 'comment_reply') return '<div class="stories-notif-icon reply">💬</div>';
-    if (type === 'story_comment') return '<div class="stories-notif-icon comment">📝</div>';
-    if (type === 'new_follower') return '<div class="stories-notif-icon follower">👤</div>';
-    return '<div class="stories-notif-icon comment">🔔</div>';
-  }
-
   function notifText(n) {
     if (n.type === 'story_comment') {
       return `<strong>${esc(n.fromUserName)}</strong> commented on your story <strong>${esc(n.storyTitle || '')}</strong>${n.text ? ': "' + esc(n.text) + '"' : ''}`;
@@ -1677,11 +1670,11 @@
     const shown = notifs.slice(0, 10);
     const html = shown.map(n => `
       <div class="stories-notif-item ${n.read ? '' : 'unread'}" data-notif-id="${n.id}" data-story-id="${n.storyId || ''}">
-        ${notifIcon(n.type)}
+        ${App.notificationAvatarHtml(n)}
         <div class="stories-notif-body">
           <div class="stories-notif-text">${notifText(n)}</div>
-          <div class="stories-notif-time">${timeAgo(n.createdAt)}</div>
         </div>
+        <div class="stories-notif-time">${timeAgo(n.createdAt)}</div>
         ${n.read ? '' : '<div class="stories-notif-unread-dot"></div>'}
       </div>
     `).join('');
@@ -1785,6 +1778,9 @@
   // Stop propagation inside dropdown so it doesn't close
   document.querySelectorAll('.stories-notif-dropdown').forEach(dropdown => {
     dropdown.addEventListener('click', (e) => e.stopPropagation());
+    dropdown.addEventListener('error', event => {
+      if (event.target.matches('.notification-avatar-photo')) event.target.remove();
+    }, true);
   });
 
 })();

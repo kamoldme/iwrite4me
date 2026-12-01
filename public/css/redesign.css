@@ -512,15 +512,32 @@ html.dark .dashboard-hero, html.dark .dashboard-hero-text h1 {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 8px 10px;
+  min-height: 52px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--border);
   color: var(--text-primary);
-  font-size: 13px;
+  font: 700 16px/1.25 var(--font-sans);
 }
-.dashboard-notif-head span {
+.dashboard-notif-head strong {
+  letter-spacing: -.02em;
+}
+.dashboard-notif-status,
+.dashboard-notif-date {
   color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: 600 12px/1.2 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dashboard-notif-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+}
+.dashboard-notif-status[data-has-unread] {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .dashboard-notif-list {
   max-height: min(390px, calc(100vh - 172px));
@@ -529,10 +546,11 @@ html.dark .dashboard-hero, html.dark .dashboard-hero-text h1 {
 }
 .dashboard-notif-row {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto 28px;
-  gap: 5px 9px;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  min-height: 72px;
+  min-height: 80px;
   padding: 12px 10px;
   border: 0;
   border-radius: 11px;
@@ -544,38 +562,67 @@ html.dark .dashboard-hero, html.dark .dashboard-hero-text h1 {
   position: relative;
 }
 .dashboard-notif-row:hover { background: var(--hover-bg); }
-.dashboard-notif-row + .dashboard-notif-row { margin-top: 2px; }
+.dashboard-notif-row + .dashboard-notif-row { margin-top: 7px; }
 .dashboard-notif-row.unread { background: var(--accent-soft); }
 .dashboard-notif-row.announcement {
-  min-height: 86px;
-  padding-right: 8px;
+  grid-template-columns: 36px minmax(0, 1fr) auto 26px;
 }
-.dashboard-notif-icon {
-  grid-row: 1 / 3;
-  width: 24px;
-  height: 24px;
+.notification-avatar {
+  width: 36px;
+  height: 36px;
+  position: relative;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  margin-top: 1px;
+  flex-shrink: 0;
+  place-self: center;
   background: var(--hover-bg);
   color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 800;
 }
-.dashboard-notif-icon.announcement {
+.notification-avatar.announcement {
   background: var(--accent-soft);
   color: var(--accent);
 }
-.dashboard-notif-icon.social {
+.notification-avatar.social {
   background: rgba(74, 111, 156, .12);
   color: var(--info);
 }
-.dashboard-notif-icon svg {
-  width: 14px;
-  height: 14px;
+.notification-avatar-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  background: var(--bg-card);
+}
+.notification-avatar-icon {
+  display: grid;
+  place-items: center;
+}
+.notification-avatar-icon svg {
+  width: 18px;
+  height: 18px;
   display: block;
+}
+.notification-avatar-photo + .notification-avatar-icon {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-card);
+}
+.notification-avatar-photo + .notification-avatar-icon svg {
+  width: 12px;
+  height: 12px;
+}
+.dashboard-notif-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
 }
 .dashboard-notif-title {
   min-width: 0;
@@ -584,9 +631,9 @@ html.dark .dashboard-hero, html.dark .dashboard-hero-text h1 {
   white-space: nowrap;
   font-weight: 700;
   font-size: 13px;
+  line-height: 1.25;
 }
 .dashboard-notif-subtitle {
-  grid-column: 2 / 4;
   color: var(--text-muted);
   font-size: 12px;
   line-height: 1.45;
@@ -597,18 +644,13 @@ html.dark .dashboard-hero, html.dark .dashboard-hero-text h1 {
   white-space: normal;
 }
 .dashboard-notif-date {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  white-space: nowrap;
+  justify-self: end;
+  text-align: right;
 }
 .dashboard-notif-kind {
   display: none;
 }
 .dashboard-notif-arrow {
-  grid-column: 4;
-  grid-row: 1 / 3;
-  align-self: center;
   justify-self: end;
   width: 26px;
   height: 26px;
@@ -627,7 +669,7 @@ html.dark .dashboard-hero, html.dark .dashboard-hero-text h1 {
 .dashboard-notif-dot {
   position: absolute;
   top: 10px;
-  right: 7px;
+  right: 10px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -655,12 +697,6 @@ html.dark .dashboard-hero, html.dark .dashboard-hero-text h1 {
   object-position: center;
 }
 @media (max-width: 640px) {
-  .dashboard-notif-row {
-    min-height: 76px;
-  }
-  .dashboard-notif-row.announcement {
-    min-height: 92px;
-  }
   .ann-modal-image {
     height: min(260px, 38vh);
   }

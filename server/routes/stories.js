@@ -1,6 +1,6 @@
 const express = require('express');
-const { v4: uuid } = require('uuid');
-const { findOne, findMany, insertOne, updateOne, deleteOne } = require('../utils/storage');
+const { v4: uuid, validate: isUuid } = require('uuid');
+const { findOne, findMany, insertOne, updateOne, deleteOne, pool } = require('../utils/storage');
 const { authenticate, verifyToken } = require('../middleware/auth');
 
 const router = express.Router();
@@ -392,7 +392,21 @@ router.get('/notifications', async (req, res) => {
   try {
     const notifications = await findMany('notifications.json', n => n.userId === req.user.id);
     notifications.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    res.json(notifications.slice(0, 50));
+    const recent = notifications.slice(0, 50);
+    const senderIds = [...new Set(recent.map(n => n.fromUserId).filter(isUuid))];
+    const senders = new Map();
+    if (senderIds.length) {
+      const { rows } = await pool.query(
+        `SELECT id, data->>'avatar' AS avatar, data->>'avatarUpdatedAt' AS "avatarUpdatedAt"
+         FROM users WHERE id = ANY($1::uuid[])`,
+        [senderIds]
+      );
+      for (const sender of rows) senders.set(sender.id, sender);
+    }
+    res.json(recent.map(n => {
+      const sender = senders.get(n.fromUserId);
+      return { ...n, fromUserAvatar: sender?.avatar || null, fromUserAvatarUpdatedAt: sender?.avatarUpdatedAt || null };
+    }));
   } catch (err) {
     console.error('Notifications error:', err);
     res.status(500).json({ error: 'Failed to load notifications' });

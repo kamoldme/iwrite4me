@@ -45,14 +45,27 @@ test('a hidden tab still starts the countdown', () => {
   assert.equal(f.counts().leaves, 1);
 });
 
-test('the countdown alarm starts once and stops its oscillators on return', () => {
+test('the countdown alarm schedules accelerating beeps and stops early on return', () => {
   const f = fixture();
   const oscillators = [];
-  const parameter = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} });
+  const parameter = () => ({
+    value: 0,
+    events: [],
+    setValueAtTime(value, time) { this.events.push({ value, time }); },
+    linearRampToValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+    cancelScheduledValues() {},
+    setTargetAtTime() {}
+  });
   f.editor._tabAlarmContext = {
     state: 'running', currentTime: 1, destination: {},
     createOscillator() {
-      const oscillator = { frequency: parameter(), connect() {}, start() { this.started = true; }, stop() { this.stopped = true; } };
+      const oscillator = {
+        frequency: parameter(),
+        connect() {},
+        start(time) { this.startedAt = time; },
+        stop(time) { this.stopsAt = time; }
+      };
       oscillators.push(oscillator);
       return oscillator;
     },
@@ -60,10 +73,16 @@ test('the countdown alarm starts once and stops its oscillators on return', () =
   };
   f.editor._startTabAlarm();
   f.editor._startTabAlarm();
-  assert.equal(oscillators.length, 2);
-  assert.ok(oscillators.every(node => node.started));
+  assert.equal(oscillators.length, 1);
+  const [buzzer] = oscillators;
+  assert.equal(buzzer.startedAt, 1);
+  assert.equal(buzzer.stopsAt, 1 + f.editor.tabGracePeriod);
+  const beeps = buzzer.frequency.events;
+  assert.ok(beeps.length > 2);
+  assert.ok(beeps.at(-1).time - beeps.at(-2).time < beeps[1].time - beeps[0].time);
+  f.editor._tabAlarmContext.currentTime = 4;
   f.editor._stopTabAlarm();
-  assert.ok(oscillators.every(node => node.stopped));
+  assert.equal(buzzer.stopsAt, 4.08);
   assert.equal(f.editor._tabAlarmNodes, null);
 });
 

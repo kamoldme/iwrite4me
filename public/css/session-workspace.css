@@ -61,16 +61,94 @@ body.glow-dashboard #editor-container .editor-textarea.font-nunito { font-family
 body.glow-dashboard #editor-container .editor-textarea.font-instrument { font-family:'Instrument Sans',sans-serif; }
 body.glow-dashboard #editor-container .editor-textarea.font-grotesk { font-family:'Space Grotesk',sans-serif; }
 body.glow-dashboard :is(#editor-tools-menu,#editor-audio-dropdown,#editor-focus-dropdown,#selection-popup){--text-primary:var(--ui-ink);--text-secondary:var(--ui-muted);--text-muted:var(--ui-muted);--bg-card:var(--ui-surface);--bg-elevated:var(--ui-raised);--accent:var(--ui-accent);--accent-soft:var(--ui-selected);--border:var(--ui-edge);--hover-bg:var(--ui-hover);font-family:'Instrument Sans',sans-serif;background:var(--ui-surface)!important;color:var(--ui-ink)!important;border:1px solid var(--ui-edge)!important;border-radius:16px!important;box-shadow:0 12px 36px rgb(0 0 0/.15)!important;backdrop-filter:none;-webkit-backdrop-filter:none;overflow-y:auto;overscroll-behavior:contain;max-width:calc(100vw - 24px);}
-body.glow-dashboard #editor-tools-menu{width:292px;padding:8px;}
+body.glow-dashboard #editor-tools-menu{width:304px;padding:8px;border-radius:12px!important;}
 body.glow-dashboard .session-menu-heading{padding:12px 12px 10px;font:600 12px/1.5 'Instrument Sans',sans-serif;letter-spacing:.04em;color:var(--ui-muted);}
 body.glow-dashboard .session-menu-heading span{display:block;margin-top:4px;font-size:12px;font-weight:400;letter-spacing:0;}
-body.glow-dashboard #editor-tools-menu .menu-row{min-height:44px;gap:12px;padding:10px 12px;font:500 14px/1.4 'Instrument Sans',sans-serif;color:var(--ui-ink);}
-body.glow-dashboard #editor-tools-menu .menu-row svg{width:18px;height:18px;color:var(--ui-accent);}
-body.glow-dashboard #editor-tools-menu :is(#tools-research-row,#tools-fullscreen-row){border-top:1px solid var(--ui-edge-soft);border-radius:0;margin-top:6px;padding-top:14px;}
-body.glow-dashboard #editor-tools-menu .menu-row-input{height:32px;background:var(--ui-field);border-color:var(--ui-edge);color:var(--ui-ink);}
-body.glow-dashboard #editor-tools-menu .menu-row-toggle{background:var(--ui-field-edge);}
-body.glow-dashboard #editor-tools-menu .menu-row-toggle.on{background:var(--ui-primary);}
-body.glow-dashboard #editor-tools-menu .menu-row-toggle.on .menu-row-toggle-thumb{background:var(--ui-on-primary);}
+body.glow-dashboard #editor-tools-menu .session-menu-heading {
+  padding: 6px 8px 10px;
+  color: var(--ui-ink);
+  font: 700 14px/1.3 'Instrument Sans', sans-serif;
+}
+body.glow-dashboard #editor-tools-menu .menu-row {
+  min-height: 39px;
+  gap: 9px;
+  padding: 6px 8px;
+  font: 550 13px/1.35 'Instrument Sans', sans-serif;
+  color: var(--ui-ink);
+}
+body.glow-dashboard #editor-tools-menu .menu-row svg {
+  width: 17px;
+  height: 17px;
+  color: var(--ui-accent);
+}
+body.glow-dashboard #editor-tools-menu .editor-quick-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-inline: 4px;
+  margin-bottom: 10px;
+}
+body.glow-dashboard #editor-tools-menu .editor-quick-controls .menu-row {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  min-height: 56px;
+  min-width: 0;
+  padding: 6px 3px;
+  border: 1px solid var(--ui-edge);
+  border-radius: 8px;
+  background: var(--ui-raised);
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.2;
+}
+body.glow-dashboard #editor-tools-menu .editor-quick-controls .menu-row:hover {
+  background: var(--ui-hover);
+}
+body.glow-dashboard #editor-tools-menu .editor-quick-controls .menu-row[aria-checked="true"] {
+  background: var(--ui-selected);
+  border-color: var(--ui-selected-edge);
+  color: var(--ui-accent);
+}
+body.glow-dashboard #editor-tools-menu .editor-quick-controls .menu-row[aria-checked="true"]::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 4px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+body.glow-dashboard #editor-tools-menu .menu-row-subpanel::after {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-inline: 2px;
+  border: solid var(--ui-muted);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+body.glow-dashboard #editor-tools-menu .menu-row-badge {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  font: 650 10px/1.4 'Instrument Sans', sans-serif;
+}
+body.glow-dashboard #editor-tools-menu .editor-tools-divider {
+  margin: 4px 8px;
+  border-top: 1px solid var(--ui-edge-soft);
+}
+body.glow-dashboard #editor-tools-menu .menu-row-input {
+  width: 58px;
+  height: 28px;
+  background: var(--ui-field);
+  border-color: var(--ui-edge);
+  color: var(--ui-ink);
+}
 body.glow-dashboard :is(#editor-tools-menu,#editor-audio-dropdown,#editor-focus-dropdown) :is(button,input,select):focus-visible{outline:2px solid var(--ui-accent);outline-offset:-2px;}
 body.glow-dashboard #editor-audio-dropdown{width:350px;padding:8px;}
 body.glow-dashboard #editor-audio-dropdown .audio-section{padding:8px 12px;border-top:1px solid var(--ui-edge-soft);}

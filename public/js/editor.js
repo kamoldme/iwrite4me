@@ -937,21 +937,44 @@ const Editor = {
     try {
       const ctx = this._tabAlarmContext;
       if (!ctx || ctx.state !== 'running') return;
-      const siren = ctx.createOscillator();
-      const sweep = ctx.createOscillator();
-      const depth = ctx.createGain();
+      const buzzer = ctx.createOscillator();
+      const pulse = ctx.createGain();
       const volume = ctx.createGain();
       const now = ctx.currentTime;
-      siren.type = 'sawtooth';
-      siren.frequency.value = 520;
-      sweep.frequency.value = 0.8;
-      depth.gain.value = 210;
-      volume.gain.setValueAtTime(0, now);
-      volume.gain.linearRampToValueAtTime(0.045, now + 0.1);
-      sweep.connect(depth); depth.connect(siren.frequency);
-      siren.connect(volume); volume.connect(ctx.destination);
-      siren.start(); sweep.start();
-      this._tabAlarmNodes = { siren, sweep, volume };
+      const duration = this.tabGracePeriod;
+
+      buzzer.type = 'triangle';
+      pulse.gain.value = 0;
+      volume.gain.value = 0.07;
+      buzzer.connect(pulse);
+      pulse.connect(volume);
+      volume.connect(ctx.destination);
+
+      // Schedule the entire pattern in Web Audio so background tab throttling
+      // doesn't slow the beeps down.
+      for (let elapsed = 0; elapsed + 0.09 <= duration;) {
+        const at = now + elapsed;
+        const progress = elapsed / duration;
+        const pitch = 850 + 310 * progress;
+        buzzer.frequency.setValueAtTime(pitch + 80, at);
+        buzzer.frequency.exponentialRampToValueAtTime(pitch, at + 0.035);
+        pulse.gain.setValueAtTime(0, at);
+        pulse.gain.linearRampToValueAtTime(1, at + 0.005);
+        pulse.gain.exponentialRampToValueAtTime(0.2, at + 0.07);
+        pulse.gain.linearRampToValueAtTime(0, at + 0.09);
+        elapsed += 0.95 - 0.75 * progress;
+      }
+
+      const nodes = { buzzer, volume };
+      buzzer.onended = () => {
+        buzzer.disconnect();
+        pulse.disconnect();
+        volume.disconnect();
+        if (this._tabAlarmNodes === nodes) this._tabAlarmNodes = null;
+      };
+      buzzer.start(now);
+      buzzer.stop(now + duration);
+      this._tabAlarmNodes = nodes;
     } catch {}
   },
 
@@ -963,8 +986,7 @@ const Editor = {
       const now = this._tabAlarmContext.currentTime;
       nodes.volume.gain.cancelScheduledValues(now);
       nodes.volume.gain.setTargetAtTime(0, now, 0.02);
-      nodes.siren.stop(now + 0.1);
-      nodes.sweep.stop(now + 0.1);
+      nodes.buzzer.stop(now + 0.08);
     } catch {}
   },
 

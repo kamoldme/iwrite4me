@@ -46,7 +46,6 @@
       container.classList.toggle('pageless-mode', !!enabled);
       localStorage.setItem('iwrite_pageless', enabled ? '1' : '0');
       document.getElementById('tools-pageless-row').setAttribute('aria-checked', String(!!enabled));
-      document.getElementById('tools-pageless-toggle').classList.toggle('on', !!enabled);
       App.setPaperZoom(100);
     };
     document.getElementById('tools-pageless-row').onclick = () => App.setPageless(!container.classList.contains('pageless-mode'));

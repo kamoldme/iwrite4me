@@ -1612,9 +1612,6 @@ const App = {
       // renders on top of this menu and it's invisible while open.
       if (toolsMenu.parentElement !== document.body) document.body.appendChild(toolsMenu);
       const syncToolsMenu = () => {
-        const isDark = document.documentElement.classList.contains('dark');
-        const themeLabel = document.getElementById('tools-theme-label');
-        if (themeLabel) themeLabel.textContent = isDark ? 'Light mode' : 'Dark mode';
         const commentBtn = document.getElementById('editor-comment-history-btn');
         const commentRow = document.getElementById('tools-comment-history-row');
         if (commentBtn && commentRow) commentRow.style.display = commentBtn.style.display === 'none' ? 'none' : 'flex';
@@ -1659,14 +1656,10 @@ const App = {
         SessionTour.show();
       });
 
-      // Theme/Focus/Formatting rows carry an on/off toggle switch — synced
-      // whenever the menu opens (syncToolsMenu) and whenever their state
-      // changes elsewhere (theme cycled via sidebar, formatting bar closed
-      // via its own × button).
-      const setToggle = (id, on) => document.getElementById(id)?.classList.toggle('on', !!on);
+      // Reflect theme and formatting changes made outside this menu as well.
       this._syncToolsToggles = () => {
-        setToggle('tools-theme-toggle', document.documentElement.classList.contains('dark'));
-        setToggle('tools-formatting-toggle', document.getElementById('formatting-toolbar').style.display !== 'none');
+        document.getElementById('tools-theme-row').setAttribute('aria-checked', String(document.documentElement.classList.contains('dark')));
+        document.getElementById('tools-formatting-row').setAttribute('aria-checked', String(document.getElementById('formatting-toolbar').style.display !== 'none'));
       };
 
       // Formatting: toggle the persistent format bar directly
@@ -4258,10 +4251,13 @@ const App = {
             item.read = true;
             row.classList.remove('unread');
             row.querySelector('.dashboard-notif-dot')?.remove();
-            const unreadCount = notifications.filter(n => !n.read).length;
+            const unreadCount = dropdown.querySelectorAll('.dashboard-notif-row.unread').length;
             this._syncDashboardNotifButton(unreadCount);
             const countEl = dropdown.querySelector('[data-dashboard-unread-count]');
-            if (countEl) countEl.textContent = `${unreadCount} unread`;
+            if (countEl) {
+              countEl.toggleAttribute('data-has-unread', unreadCount > 0);
+              countEl.textContent = this._dashboardNotifStatusText(unreadCount);
+            }
             this.updateNotifBadge?.();
           }
           if (item.storyId) {
@@ -4291,6 +4287,9 @@ const App = {
     });
     document.body.appendChild(dropdown);
     dropdown.addEventListener('click', e => e.stopPropagation());
+    dropdown.addEventListener('error', event => {
+      if (event.target.matches('.notification-avatar-photo')) event.target.remove();
+    }, true);
     if (!this._dashboardNotifOutsideBound) {
       this._dashboardNotifOutsideBound = true;
       document.addEventListener('click', e => {
@@ -4349,7 +4348,9 @@ const App = {
       createdAt: n.createdAt,
       read: !!n.read,
       storyId: n.storyId || '',
-      fromUserId: n.fromUserId || ''
+      fromUserId: n.fromUserId || '',
+      fromUserAvatar: n.fromUserAvatar,
+      fromUserAvatarUpdatedAt: n.fromUserAvatarUpdatedAt
     }));
     return NotificationPolicy.filter([...notifItems, ...annItems])
       .sort((a, b) => {
@@ -4374,20 +4375,46 @@ const App = {
     return n.text || 'New notification';
   },
 
-  _dashboardNotificationIconHtml(item) {
-    if (item.type === 'new_follower') {
-      return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>`;
+  notificationAvatarHtml(item) {
+    let shape;
+    if (item.kind === 'announcement') {
+      shape = '<path d="M3 9v6h4l12 5V4L7 9H3Zm4 6 2 5H6l-2-5"/>';
+    } else if (item.type === 'new_follower') {
+      shape = '<path d="M14 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m17-12v6m-3-3h6"/><circle cx="8" cy="7" r="4"/>';
+    } else if (item.type === 'story_comment') {
+      shape = '<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/><path d="M8 11.5h8"/>';
+    } else if (item.type === 'comment_reply') {
+      shape = '<path d="M9 5 3 11l6 6m-6-6h12a5 5 0 0 1 5 5v3"/>';
+    } else {
+      shape = '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>';
     }
-    const label = item.kind === 'announcement' ? '!' : item.type === 'comment_reply' ? 'R' : item.type === 'story_comment' ? 'C' : 'N';
-    return this.escapeHtml(label);
+    const avatarPath = item.fromUserAvatar;
+    const avatar = typeof avatarPath === 'string' && /^\/uploads\/avatars\/[a-zA-Z0-9._-]+$/.test(avatarPath)
+      ? `<img class="notification-avatar-photo" src="${avatarPath}?t=${Number(item.fromUserAvatarUpdatedAt) || 0}" alt="">`
+      : '';
+    const isAnnouncement = item.kind === 'announcement';
+    return `<span class="notification-avatar ${isAnnouncement ? 'announcement' : 'social'}" aria-hidden="true">
+      ${avatar}
+      <span class="notification-avatar-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>
+      </span>
+    </span>`;
+  },
+
+  _dashboardNotifStatusText(unreadCount) {
+    return unreadCount > 0 ? `${unreadCount} unread` : 'All caught up';
   },
 
   _renderDashboardNotifDropdown(items) {
-    if (!items || items.length === 0) {
-      return `<div class="dashboard-notif-head"><strong>Notifications</strong><span data-dashboard-unread-count>0 unread</span></div><div class="dashboard-notif-empty">No notifications.</div>`;
-    }
-    const fmtDate = iso => iso ? this._timeAgo(iso) : '';
+    items ||= [];
     const unreadCount = items.filter(item => !item.read).length;
+    const status = this._dashboardNotifStatusText(unreadCount);
+    const header = `<div class="dashboard-notif-head">
+      <strong>Notifications</strong>
+      <span class="dashboard-notif-status" data-dashboard-unread-count${unreadCount ? ' data-has-unread' : ''} aria-live="polite" aria-atomic="true">${status}</span>
+    </div>`;
+    if (items.length === 0) return `${header}<div class="dashboard-notif-empty">No notifications.</div>`;
+    const fmtDate = iso => iso ? this._timeAgo(iso) : '';
     const rows = items.map(item => {
       const isAnn = item.kind === 'announcement';
       const attrs = isAnn
@@ -4396,16 +4423,18 @@ const App = {
       const cat = item.category || 'update';
       const label = isAnn ? ({ update: 'Update', news: 'News', feature: 'Feature', tip: 'Tip' }[cat] || 'Update') : 'Social';
       return `<button type="button" class="dashboard-notif-row ${item.read ? '' : 'unread'} ${isAnn ? 'announcement' : 'social'}" ${attrs}>
-        <span class="dashboard-notif-icon ${isAnn ? 'announcement' : 'social'}">${this._dashboardNotificationIconHtml(item)}</span>
-        <span class="dashboard-notif-title">${this.escapeHtml(item.title)}</span>
+        ${this.notificationAvatarHtml(item)}
+        <span class="dashboard-notif-copy">
+          <span class="dashboard-notif-title">${this.escapeHtml(item.title)}</span>
+          <span class="dashboard-notif-subtitle">${this.escapeHtml(item.text || '')}</span>
+        </span>
         <span class="dashboard-notif-date">${fmtDate(item.createdAt)}</span>
-        <span class="dashboard-notif-subtitle">${this.escapeHtml(item.text || '')}</span>
         ${item.read ? '' : '<span class="dashboard-notif-dot"></span>'}
         ${isAnn ? '<span class="dashboard-notif-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>' : ''}
         <span class="dashboard-notif-kind">${this.escapeHtml(label)}</span>
       </button>`;
     }).join('');
-    return `<div class="dashboard-notif-head"><strong>Notifications</strong><span data-dashboard-unread-count>${unreadCount} unread</span></div><div class="dashboard-notif-list">${rows}</div>`;
+    return `${header}<div class="dashboard-notif-list">${rows}</div>`;
   },
 
   async openNotificationHistory() {

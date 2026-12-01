@@ -284,3 +284,128 @@ body.glow-dashboard #view-upgrade .writing-page-heading .sub-history-btn { posit
 body.glow-dashboard .app-container :is(.docs-header,.friends-header,.community-hero-actions,.duel-mm-header,.story-reader-action-row) button svg { display: block; flex-shrink: 0; }
 body.glow-dashboard #view-documents .workspace-folder-open { gap: 10px; }
 body.glow-dashboard #view-documents .workspace-folder-open .folder-card-count { font-variant-numeric: tabular-nums; text-align: end; }
+
+/* Compact lists on the destination pages. Each row can grow with its content. */
+body.glow-dashboard :is(#view-friends,#view-leaderboard,#view-settings,#view-stories,#view-support,#story-session-picker) {
+  --compact-row-height: 64px;
+  --compact-row-gap: 4px;
+  --compact-row-padding: 12px;
+  --compact-avatar-size: 36px;
+}
+
+body.glow-dashboard #view-friends :is(.friends-table-head,.friend-row) {
+  padding-inline: var(--compact-row-padding);
+}
+body.glow-dashboard #view-friends .friend-row,
+body.glow-dashboard #view-leaderboard.workspace-v2 .lb-row {
+  min-height: var(--compact-row-height);
+  padding-block: 8px;
+}
+body.glow-dashboard #view-friends .friend-row-who,
+body.glow-dashboard #view-leaderboard .lb-row-writer {
+  gap: 10px;
+}
+body.glow-dashboard #view-friends .friend-row-avatar,
+body.glow-dashboard #view-leaderboard.workspace-v2 .lb-row-avatar {
+  width: var(--compact-avatar-size);
+  height: var(--compact-avatar-size);
+  border-radius: 50%;
+}
+body.glow-dashboard #view-leaderboard.workspace-v2 :is(.lb-board-head,.lb-row) {
+  padding-inline: var(--compact-row-padding);
+  border-inline-start: 3px solid transparent;
+}
+body.glow-dashboard #view-leaderboard.workspace-v2 .lb-row:has([data-podium="1"]) {
+  border-inline-start-color: var(--ui-accent);
+}
+body.glow-dashboard #view-leaderboard.workspace-v2 .lb-row:has([data-podium="2"], [data-podium="3"]) {
+  border-inline-start-color: var(--ui-selected-edge);
+}
+body.glow-dashboard #view-friends .friend-row-level,
+body.glow-dashboard #view-leaderboard .lb-row-level {
+  font: 500 12px/1.4 'Instrument Sans', sans-serif;
+  color: var(--ui-muted);
+}
+
+body.glow-dashboard #view-stories .stories-notif-list {
+  padding-block: var(--compact-row-gap);
+}
+body.glow-dashboard #view-stories .stories-notif-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--compact-avatar-size) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--compact-row-height);
+  padding: 8px var(--compact-row-padding);
+  border-bottom: 1px solid var(--ui-edge-soft);
+}
+body.glow-dashboard #view-stories .stories-notif-item + .stories-notif-item {
+  margin-top: var(--compact-row-gap);
+}
+body.glow-dashboard #view-stories .stories-notif-item.unread {
+  background: var(--ui-selected);
+}
+body.glow-dashboard #view-stories .stories-notif-item:hover {
+  background: var(--ui-hover);
+}
+body.glow-dashboard #view-stories .stories-notif-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+body.glow-dashboard #view-stories .stories-notif-time {
+  margin: 0;
+  text-align: right;
+  white-space: nowrap;
+  font: 600 12px/1.2 'Instrument Sans', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+body.glow-dashboard #view-stories .stories-notif-unread-dot {
+  position: absolute;
+  top: 9px;
+  right: var(--compact-row-padding);
+  width: 5px;
+  height: 5px;
+  margin: 0;
+  background: var(--ui-accent);
+}
+
+body.glow-dashboard #view-stories.workspace-v2.stories-mode-feed .story-doc-card,
+body.glow-dashboard #story-session-picker .session-picker-option {
+  min-height: var(--compact-row-height);
+  gap: 10px;
+  padding: 8px var(--compact-row-padding);
+}
+body.glow-dashboard #view-stories .story-doc-card h4 {
+  margin-bottom: var(--compact-row-gap);
+}
+body.glow-dashboard #story-session-picker .session-picker-option-copy {
+  gap: var(--compact-row-gap);
+}
+body.glow-dashboard #story-session-picker .session-picker-results {
+  gap: var(--compact-row-gap);
+}
+
+body.glow-dashboard #view-settings.workspace-v2 :is(.auth-field,.profile-input-group) {
+  margin-bottom: 14px;
+}
+body.glow-dashboard #view-settings.workspace-v2 .auth-field label {
+  margin-bottom: var(--compact-row-gap);
+}
+body.glow-dashboard #view-settings .appearance-row {
+  min-height: var(--compact-row-height);
+  gap: var(--compact-row-padding);
+  padding-block: 8px;
+}
+body.glow-dashboard #view-support #support-tickets-list .ticket {
+  padding: var(--compact-row-padding);
+  margin-bottom: var(--compact-row-gap);
+}
+body.glow-dashboard #view-support .ticket-meta {
+  margin-inline-start: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}

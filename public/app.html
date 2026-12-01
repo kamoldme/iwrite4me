@@ -44,7 +44,7 @@
   <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512x512.png?v=1">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1">
   <link rel="stylesheet" href="/css/style.css?v=guest-trial-1">
-  <link rel="stylesheet" href="/css/redesign.css?v=30">
+  <link rel="stylesheet" href="/css/redesign.css?v=dec1-quick-controls">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="/css/feedback.css?v=5">
   <link rel="stylesheet" href="/css/daily-limit.css?v=2">
@@ -56,8 +56,8 @@
   <link rel="stylesheet" href="/css/sidebar-redesign.css?v=2">
   <link rel="stylesheet" href="/css/workspace-pages.css?v=staging-dashboard-2">
   <link rel="stylesheet" href="/css/app-editorial.css?v=dec1-dash-tour">
-  <link rel="stylesheet" href="/css/app-surfaces.css?v=stage-dec1-2">
-  <link rel="stylesheet" href="/css/session-workspace.css?v=dec1-native-paste">
+  <link rel="stylesheet" href="/css/app-surfaces.css?v=dec1-quick-controls">
+  <link rel="stylesheet" href="/css/session-workspace.css?v=dec1-quick-controls">
   <link rel="stylesheet" href="/css/session-tour.css?v=dec1-dash-tour">
   <link rel="stylesheet" href="/css/auth-editorial.css?v=3">
   <link rel="stylesheet" href="/css/story-reader.css?v=1">
@@ -1120,45 +1120,45 @@
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
             </button>
             <div class="tools-menu" id="editor-tools-menu" aria-label="Session tools" style="display:none">
-              <div class="session-menu-heading">Your workspace</div>
-              <button class="menu-row" id="tools-theme-row">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-                <span class="menu-row-label" id="tools-theme-label">Dark mode</span>
-                <span class="menu-row-toggle" id="tools-theme-toggle"><span class="menu-row-toggle-thumb"></span></span>
-              </button>
-              <button class="menu-row" id="tools-formatting-row">
-                <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M15.6 10.79c.97-.67 1.65-1.77 1.65-2.79 0-2.26-1.75-4-4-4H7v14h7.04c2.09 0 3.71-1.7 3.71-3.79 0-1.52-.86-2.82-2.15-3.42zM10 6.5h3c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5h-3v-3zm3.5 9H10v-3h3.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5z"/></svg>
-                <span class="menu-row-label">Formatting</span>
-                <span class="menu-row-toggle" id="tools-formatting-toggle"><span class="menu-row-toggle-thumb"></span></span>
-              </button>
-              <button class="menu-row" id="tools-focus-row">
+              <div class="session-menu-heading">Session tools</div>
+              <div class="editor-quick-controls">
+                <button class="menu-row" id="tools-theme-row" type="button" role="switch" aria-checked="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M21 13.4A9 9 0 0 1 10.6 3a9 9 0 1 0 10.4 10.4Z"/></svg>
+                  <span class="menu-row-label">Dark mode</span>
+                </button>
+                <button class="menu-row" id="tools-formatting-row" type="button" role="switch" aria-checked="false">
+                  <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M15.6 10.79c.97-.67 1.65-1.77 1.65-2.79 0-2.26-1.75-4-4-4H7v14h7.04c2.09 0 3.71-1.7 3.71-3.79 0-1.52-.86-2.82-2.15-3.42zM10 6.5h3c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5h-3v-3zm3.5 9H10v-3h3.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5z"/></svg>
+                  <span class="menu-row-label">Formatting</span>
+                </button>
+                <button class="menu-row" id="tools-pageless-row" type="button" role="switch" aria-checked="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 4h16M4 20h16M4 8v8m16-8v8M8 9h8M8 13h8"/></svg>
+                  <span class="menu-row-label">Pageless</span>
+                </button>
+              </div>
+              <button type="button" class="menu-row menu-row-subpanel" id="tools-focus-row">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
                 <span class="menu-row-label">Focus mode</span>
-                <span class="menu-row-badge">PRO</span>
+                <span class="menu-row-badge">Pro</span>
               </button>
-              <button class="menu-row" id="tools-pageless-row" type="button" role="switch" aria-checked="false">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h16M4 20h16M4 8v8m16-8v8M8 9h8M8 13h8"/></svg>
-                <span class="menu-row-label">Pageless</span>
-                <span class="menu-row-toggle" aria-hidden="true" id="tools-pageless-toggle"><span class="menu-row-toggle-thumb"></span></span>
-              </button>
-              <button class="menu-row" id="tools-research-row">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                <span class="menu-row-label">Research assistant</span>
-              </button>
-              <button class="menu-row" id="tools-audio-row">
+              <button type="button" class="menu-row menu-row-subpanel" id="tools-audio-row">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
                 <span class="menu-row-label">Ambient sound</span>
               </button>
-              <button class="menu-row" id="tools-fullscreen-row">
+              <button type="button" class="menu-row menu-row-subpanel" id="tools-research-row">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                <span class="menu-row-label">Research assistant</span>
+              </button>
+              <div class="editor-tools-divider" aria-hidden="true"></div>
+              <div class="menu-row menu-row-static" id="tools-target-words-row">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+                <label class="menu-row-label" for="editor-target-words">Target words</label>
+                <input type="number" id="editor-target-words" class="menu-row-input" min="0" max="50000" placeholder="##">
+              </div>
+              <button type="button" class="menu-row" id="tools-fullscreen-row">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
                 <span class="menu-row-label">Full screen</span>
               </button>
-              <div class="menu-row menu-row-static" id="tools-target-words-row">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-                <span class="menu-row-label">Target words</span>
-                <input type="number" id="editor-target-words" class="menu-row-input" min="0" max="50000" placeholder="##">
-              </div>
-              <button class="menu-row" id="tools-comment-history-row" style="display:none">
+              <button type="button" class="menu-row" id="tools-comment-history-row" style="display:none">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="9" y1="14" x2="13" y2="14"/></svg>
                 <span class="menu-row-label">Comment history</span>
               </button>
@@ -1923,11 +1923,11 @@
   <script src="/js/feedback.js?v=stage-dec1-2"></script>
   <script src="/js/writing-html.js?v=1"></script>
   <script src="/js/writing-clipboard.js?v=dec1-native-paste"></script>
-  <script src="/js/editor.js?v=dec1-session-retry"></script>
+  <script src="/js/editor.js?v=dec1-countdown-beeps"></script>
   <script src="/js/session-tour.js?v=dec1-dash-tour"></script>
-  <script src="/js/app.js?v=stage-dec1-viewport"></script>
-  <script src="/js/stories.js?v=26"></script>
-  <script src="/js/paper-zoom.js?v=5"></script>
+  <script src="/js/app.js?v=dec1-quick-controls"></script>
+  <script src="/js/stories.js?v=dec1-quick-controls"></script>
+  <script src="/js/paper-zoom.js?v=dec1-quick-controls"></script>
   <script src="/js/glow-widgets.js?v=dec1-dash-tour"></script>
   <script src="/js/staging-chrome.js?v=6"></script>
   <script src="/js/workspace-pages.js?v=stage-dec1-2"></script>
