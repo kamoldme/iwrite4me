@@ -20189,7 +20189,7 @@ body.landing.dream-landing .community-stat-mark::after {
     display: none;
   }
 
-  body.landing a[href="/login"],
+  body.landing a[href="/login"]:not(.login-link),
   body.landing a[href="/register"] {
     display: none !important;
   }
@@ -21162,3 +21162,39 @@ body.landing.dream-landing .footer-bottom p:last-child {
 
 a.hero-visual { display: block; color: inherit; text-decoration: none; }
 a.hero-visual:focus-visible { outline: 3px solid #246244; outline-offset: 5px; }
+
+/* Keep the two landing-page actions stable through hover, focus and press. */
+.landing .landing-account-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.landing .landing-account-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font: 650 15px/1.2 var(--font-sans);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  transform: none;
+  transition: none;
+}
+.landing .landing-account-actions .start-link { background: #216347; color: white; }
+.landing .landing-account-actions .start-link:hover { background: #194f38; }
+.landing .landing-account-actions .login-link { border-color: #b9cabe; background: white; color: #21563f; }
+.landing .landing-account-actions .login-link:hover { background: #edf4ef; }
+.landing .landing-account-actions .btn:focus-visible { outline: 2px solid #307b57; outline-offset: 3px; }
+.landing .nav-links .landing-account-actions .btn { min-height: 36px; font-size: 14px; }
+.landing .hero > .landing-account-actions { position: relative; z-index: 2; margin-bottom: 28px; }
+body.landing.dream-landing a.hero-visual .mock-editor,
+body.landing.dream-landing a.hero-visual:is(:hover, :focus-within) .mock-editor {
+  transform: none;
+  transition: none;
+  filter: none;
+  opacity: 1;
+}

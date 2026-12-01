@@ -5,6 +5,9 @@
     // Set the canvas before the first stylesheet or account request can delay paint.
     try {
       const guest = location.pathname === '/start-writing' || new URLSearchParams(location.search).get('guest') === '1';
+      if (guest && window.matchMedia('(min-width: 769px)').matches) {
+        document.documentElement.classList.add('guest-opening');
+      }
       const theme = guest ? JSON.parse(localStorage.getItem('iwrite_guest_trial') || 'null')?.theme : localStorage.getItem('iwrite_theme');
       document.documentElement.classList.toggle('dark', theme === 'dark');
     } catch {}
@@ -20,7 +23,8 @@
       margin: 0; color: var(--ui-muted, #59635b); font: 500 14px/1.5 system-ui, sans-serif;
       pointer-events: none;
     }
-    body:has(#writing-entry) #app-load-status { visibility: hidden; }
+    html:not(.guest-opening) body:has(#writing-entry) #app-load-status { visibility: hidden; }
+    html.guest-opening.app-loading #writing-entry { display: none; }
   </style>
 
   <!-- Google tag (gtag.js) -->
