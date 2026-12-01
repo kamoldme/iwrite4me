@@ -198,16 +198,28 @@ const App = {
       trial = JSON.parse(localStorage.getItem('iwrite_guest_trial') || 'null');
       const expired = trial && !trial.tourPending && Date.now() >= Date.parse(trial.startedAt) + 30 * 60 * 1000;
       if (trial && (trial.readyToClaim || expired)) {
-        const text = new DOMParser().parseFromString(trial.content || '', 'text/html').body.textContent;
-        if (text.trim() && trial.token !== replaceToken) {
+        if (trial.token !== replaceToken) {
+          const draft = new DOMParser().parseFromString(trial.content || '', 'text/html').body;
+          draft.querySelectorAll('p,div,br,li,h1,h2,h3,h4').forEach(node => node.after(' '));
+          const text = draft.textContent.replace(/[\u200b\ufeff]/g, '').trim();
           trial.readyToClaim = true;
           localStorage.setItem('iwrite_guest_trial', JSON.stringify(trial));
           const entry = document.getElementById('writing-entry') || document.body.appendChild(document.createElement('main'));
           entry.id = 'writing-entry';
-          entry.innerHTML = '<h1>Your guest session has ended</h1><p>Your draft is still on this device.</p><p><a href="/register?guest=save">Sign up</a> or <a href="/login?guest=save">log in</a> to save it. Starting another session replaces this draft.</p><button type="button" class="btn btn-primary">Start another session</button>';
-          const restart = entry.querySelector('button');
+          entry.classList.add('guest-completion');
+          entry.replaceChildren(document.getElementById('guest-completion-template').content.cloneNode(true));
+          if (text) {
+            entry.querySelector('.guest-draft-summary h2').textContent = trial.title?.trim() || 'Untitled draft';
+            entry.querySelector('.guest-draft-summary p').textContent = text.length > 240 ? text.slice(0, 240).trimEnd() + '…' : text;
+          } else {
+            entry.querySelector('.guest-draft-summary').remove();
+            entry.querySelector('.guest-save-note').textContent = 'You can start another 30-minute writing session whenever you’re ready.';
+            entry.querySelector('.guest-restart-note').remove();
+          }
+          const restart = entry.querySelector('.guest-restart');
           restart.addEventListener('click', () => {
             restart.disabled = true;
+            restart.textContent = 'Starting…';
             this.startGuestTrial(trial.token);
           });
           document.documentElement.classList.remove('app-loading');
@@ -226,6 +238,7 @@ const App = {
     } catch (error) {
       const entry = document.getElementById('writing-entry') || document.body.appendChild(document.createElement('main'));
       entry.id = 'writing-entry';
+      entry.classList.remove('guest-completion');
       entry.innerHTML = '<h1 class="writing-entry-title">Start writing</h1><p role="status"></p><p><a href="/register">Sign up</a> or <a href="/login">log in</a> to start a session.</p>';
       document.documentElement.classList.remove('app-loading');
       entry.querySelector('[role="status"]').textContent = error.message || 'The preview could not start. Enable browser storage and try again.';
