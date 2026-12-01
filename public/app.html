@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="/css/staging-surfaces.css?v=3">
   <link rel="stylesheet" href="/css/sidebar-redesign.css?v=2">
   <link rel="stylesheet" href="/css/workspace-pages.css?v=staging-dashboard-2">
-  <link rel="stylesheet" href="/css/app-editorial.css?v=dec1-reviewed-1">
+  <link rel="stylesheet" href="/css/app-editorial.css?v=dashboard-presence-1">
   <link rel="stylesheet" href="/css/app-surfaces.css?v=dec1-paper-states">
   <link rel="stylesheet" href="/css/session-workspace.css?v=dec1-reviewed-1">
   <link rel="stylesheet" href="/css/session-tour.css?v=guest-sound-range-3">
@@ -315,7 +315,6 @@
         <div id="view-dashboard" class="view">
           <div class="dashboard-hero-row">
             <div class="dashboard-hero">
-              <img class="dashboard-hero-art" src="/media/philosopher-bust.webp" alt="">
               <div class="dashboard-hero-text">
                 <h1 id="greeting-text">Ready to write?</h1>
                 <span class="dashboard-hero-kicker" id="hero-kicker">Your writing today</span>
@@ -325,12 +324,15 @@
                 <button class="stories-icon-btn dashboard-notif-btn" id="dashboard-notif-btn" title="Notifications" aria-label="Notifications">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 10-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
                 </button>
+              </div>
+              <p class="dashboard-session-quota" id="dashboard-session-quota" aria-live="polite"></p>
+              <div class="dashboard-presence">
                 <div class="online-indicator" id="online-indicator" style="display:none">
                   <span class="online-dot"></span>
                   <span id="online-count">0</span> <span id="online-writer-text">writers</span> online now
                 </div>
+                <img class="dashboard-hero-art" src="/media/philosopher-bust.webp" alt="">
               </div>
-              <p class="dashboard-session-quota" id="dashboard-session-quota" aria-live="polite"></p>
             </div>
           </div>
 

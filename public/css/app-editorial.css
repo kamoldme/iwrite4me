@@ -861,7 +861,25 @@ body.glow-dashboard #view-support.workspace-v2 .support-image-drop { border: 1px
 body.glow-dashboard #view-support.workspace-v2 .support-image-drop.dragover { background: var(--ui-selected); }
 
 body.glow-dashboard #view-dashboard .dashboard-hero { grid-template-columns: minmax(0, 1fr) auto; }
-body.glow-dashboard #view-dashboard .dashboard-hero-art { display: block; position: static; inset: auto; grid-column: 2; grid-row: 1 / 5; align-self: center; width: clamp(76px, 9vw, 122px); height: auto; opacity: 1; transform: none; object-fit: contain; }
+body.glow-dashboard #view-dashboard .dashboard-hero-art { display: block; position: static; inset: auto; width: clamp(76px, 9vw, 122px); height: auto; opacity: 1; transform: none; object-fit: contain; }
+body.glow-dashboard #view-dashboard .dashboard-hero-row { container-type: inline-size; }
+body.glow-dashboard #view-dashboard .dashboard-presence {
+  grid-column: 2;
+  grid-row: 1 / 5;
+  display: flex;
+  align-items: center;
+  align-self: center;
+  justify-self: end;
+  gap: clamp(12px, 2vw, 28px);
+}
+body.glow-dashboard #view-dashboard .dashboard-presence .online-indicator { margin: 0; white-space: nowrap; }
+@container (max-width: 580px) {
+  body.glow-dashboard #view-dashboard .dashboard-presence { flex-direction: column-reverse; gap: 6px; }
+}
+@container (max-width: 380px) {
+  body.glow-dashboard #view-dashboard .dashboard-presence { grid-column: 1 / -1; grid-row: 5; flex-direction: row; justify-self: start; }
+  body.glow-dashboard #view-dashboard .dashboard-presence .dashboard-hero-art { width: 44px; }
+}
 body.glow-dashboard #view-dashboard .td-hero-actions { grid-column: 1; grid-row: 3; justify-content: start; }
 body.glow-dashboard #view-dashboard #hero-kicker { grid-row: 2; }
 body.glow-dashboard #view-dashboard #dashboard-session-quota { grid-column: 1; grid-row: 4; text-align: start; }
