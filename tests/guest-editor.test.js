@@ -32,12 +32,25 @@ test('finishing a guest session saves the current draft before navigating to reg
   const f = fixture();
   let cleaned = false;
   f.editor.cleanup = () => { cleaned = true; };
-  await f.editor.completeSession(true);
+  await f.editor.completeSession(false);
   const saved = JSON.parse(f.localStorage.getItem('iwrite_guest_trial'));
   assert.equal(saved.content, '<p>Keep my draft</p>');
   assert.equal(saved.title, 'Test title');
   assert.equal(saved.readyToClaim, true);
   assert.equal(f.window.location.href, '/register?guest=save');
+  assert.equal(cleaned, true);
+});
+
+test('an expired guest session preserves the draft and asks before opening registration', async () => {
+  const f = fixture();
+  let cleaned = false;
+  f.editor.cleanup = () => { cleaned = true; };
+  await f.editor.completeSession(true);
+  const saved = JSON.parse(f.localStorage.getItem('iwrite_guest_trial'));
+  assert.equal(saved.content, '<p>Keep my draft</p>');
+  assert.equal(saved.title, 'Test title');
+  assert.equal(saved.readyToClaim, true);
+  assert.equal(f.window.location.href, '/start-writing');
   assert.equal(cleaned, true);
 });
 
