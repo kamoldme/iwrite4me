@@ -846,6 +846,7 @@ body.glow-dashboard #view-help.workspace-v2 .privacy-document-scroll section { m
 
 /* Choice controls show available values before interaction. */
 .review-options { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; border: none; }
+#glow-range { pointer-events: auto; }
 .review-options legend { margin-bottom: 7px; font-weight: 600; }
 .review-options > :is(label,button) { display: inline-flex; position: relative; align-items: center; border: 1px solid var(--ui-edge); background: var(--ui-surface); color: var(--ui-muted); border-radius: 7px; min-height: 36px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
 .review-options :is([aria-pressed=true], label:has(:checked)) { color: var(--ui-accent); border-color: var(--ui-selected-edge); background: var(--ui-selected); font-weight: 600; }
