@@ -239,6 +239,7 @@ const Editor = {
     if (mode !== 'zen') this._primeTabAlarm();
     this.duration = duration;
     this.mode = mode;
+    this._resetTabGuard();
     this.abandoned = false;
     this.lastWordMilestone = 0;
     this._lastMotivateAt = 0;
@@ -860,8 +861,9 @@ const Editor = {
   onWindowBlur: () => {
     if (!Editor.active || Editor.abandoned) return;
     // Wait for the browser to settle focus: iframe clicks also emit window blur.
+    const documentId = Editor.documentId;
     setTimeout(() => {
-      if (Editor.active && !Editor.abandoned && (document.hidden || !document.hasFocus())) {
+      if (Editor.documentId === documentId && Editor.active && !Editor.abandoned && (document.hidden || !document.hasFocus())) {
         Editor.onTabLeave();
       }
     }, 0);
@@ -1041,9 +1043,19 @@ const Editor = {
     }
   },
 
-  async abandonSession() {
-    this.abandoned = true;
+  _resetTabGuard() {
     clearInterval(this.tabCountdown);
+    this.tabCountdown = null;
+    this.tabLeftTime = null;
+    this._lastTabReturn = 0;
+    this.tabWarning.classList.remove('active');
+    this._stopTabAlarm();
+  },
+
+  async abandonSession() {
+    if (!this.active || this.abandoned) return;
+    const failedDocument = this.documentId;
+    this.abandoned = true;
     this.cleanup();
 
     // Save to cache regardless of mode
@@ -1064,10 +1076,13 @@ const Editor = {
       } catch {}
     }
 
+    if (!this.abandoned || this.documentId !== failedDocument) return;
+
     // Forfeit active duel — but check if opponent already forfeited first
     if (this._duelInfo) {
       try {
         const duelStatus = await API.getDuelStatus(this._duelInfo.duelId);
+        if (!this.abandoned || this.documentId !== failedDocument) return;
         const oppId = this._duelInfo.isChallenger ? duelStatus.opponentId : duelStatus.challengerId;
 
         if (duelStatus.status === 'completed') {
@@ -1085,12 +1100,14 @@ const Editor = {
           // Forfeit call will be a no-op (server ignores if forfeitedBy already set)
           // Complete the duel via one more status poll (server cleanup will handle it)
           await API.forfeitDuel(this._duelInfo.duelId);
+          if (!this.abandoned || this.documentId !== failedDocument) return;
           this._stopDuelPolling();
           this.tabWarning.classList.remove('active');
           document.getElementById('status-bar').style.display = 'none';
           this.container.classList.remove('active'); document.body.classList.remove('editor-active');
           // Show win result
           const finalDuel = await API.getDuelStatus(this._duelInfo.duelId);
+          if (!this.abandoned || this.documentId !== failedDocument) return;
           App._showDuelResults(finalDuel.status === 'completed' ? finalDuel : { ...finalDuel, status: 'completed', winnerId: this._duelInfo.isChallenger ? finalDuel.challengerId : finalDuel.opponentId });
           return;
         }
@@ -1098,6 +1115,7 @@ const Editor = {
         // Duel still active, no one forfeited yet — we're the first to leave
         await API.forfeitDuel(this._duelInfo.duelId);
       } catch {}
+      if (!this.abandoned || this.documentId !== failedDocument) return;
       this._stopDuelPolling();
     }
 
@@ -1703,6 +1721,7 @@ const Editor = {
       this.mode = state.mode;
       this.startTime = state.startTime;
       this.lastKeystroke = state.lastKeystroke;
+      this._resetTabGuard();
       this.abandoned = false;
       this.lastWordMilestone = 0;
       this.isEditing = false;
@@ -2885,7 +2904,7 @@ const Editor = {
   cleanup() {
     this._tourPausedAt = null;
     window.removeEventListener('pagehide', this._saveTourOnExit);
-    this._stopTabAlarm();
+    this._resetTabGuard();
     App._closeSessionPopovers?.();
     this.active = false;
     this._completing = false;
@@ -2896,7 +2915,6 @@ const Editor = {
     clearInterval(this.timerInterval);
     clearInterval(this.autoSaveInterval);
     clearInterval(this.dangerInterval);
-    clearInterval(this.tabCountdown);
     clearInterval(this.sessionSaveInterval);
     clearInterval(this._heartbeatInterval);
     if (this._duelPollInterval) clearInterval(this._duelPollInterval);

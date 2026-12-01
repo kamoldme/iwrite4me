@@ -7,7 +7,7 @@ const path = require('node:path');
 function fixture() {
   const tasks = [];
   const document = { hidden: false, hasFocus: () => true };
-  const sandbox = { document, setTimeout: fn => tasks.push(fn) };
+  const sandbox = { document, clearInterval, setTimeout: fn => tasks.push(fn) };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/editor.js'), 'utf8') + '\nglobalThis.editor = Editor;', sandbox);
   const editor = sandbox.editor;
   editor.active = true;
@@ -112,4 +112,21 @@ test('a tour replay pauses the clock and resumes from the same elapsed time', ()
   assert.equal(now - editor.startTime - editor._effectivePaused(), 9000);
   now += 1200;
   assert.equal(now - editor.startTime - editor._effectivePaused(), 10200);
+});
+
+test('retry clears the old tab deadline and ignores pending blur from the failed draft', () => {
+  const f = fixture();
+  const editor = f.editor;
+  Object.defineProperty(editor, 'tabWarning', { value: { classList: { remove() {} } } });
+  editor.documentId = 'failed-draft';
+  editor.tabCountdown = 12;
+  editor.tabLeftTime = Date.now() - 15000;
+  f.document.hasFocus = () => false;
+  editor.onWindowBlur();
+  editor._resetTabGuard();
+  editor.documentId = 'new-draft';
+  f.flush();
+  assert.equal(editor.tabCountdown, null);
+  assert.equal(editor.tabLeftTime, null);
+  assert.equal(f.counts().leaves, 0);
 });

@@ -56,18 +56,12 @@
     const max = Math.max(...activityDays.map(day => day.words), 1);
     const points = activityDays.map((day, i) => [24 + i * 864 / (length - 1), 246 - (day.words / max) * 94]);
     const line = smoothPath(points), last = points.at(-1);
-    $('glow-chart').innerHTML = `<svg viewBox="0 0 912 300" preserveAspectRatio="none" role="img" aria-labelledby="glow-chart-title"><title id="glow-chart-title"></title><defs><linearGradient id="glow-area" x1="0" y1="0" x2="0" y2="1"><stop style="stop-color:var(--glow-emerald)" stop-opacity=".16"/><stop offset="1" style="stop-color:var(--glow-emerald)" stop-opacity=".02"/></linearGradient></defs><path d="${line} L912,300 L0,300Z" fill="url(#glow-area)"/><path d="${line}" fill="none" style="stroke:var(--glow-green)" stroke-width="3" stroke-linecap="round"/><path d="M${last[0]},${last[1]} V270" style="stroke:var(--glow-dim)" stroke-opacity=".5" stroke-width="1.5" stroke-dasharray="3 5"/>${points.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === length - 1 ? 5 : 3}" style="fill:var(--glow-green)"/>`).join('')}</svg>`;
-    setText('glow-chart-title', `${total.toLocaleString()} saved words over ${length} days. Daily values are available in View activity data below.`);
+    $('glow-chart').innerHTML = `<svg viewBox="0 0 912 300" preserveAspectRatio="none" role="img" aria-labelledby="glow-chart-title" aria-describedby="glow-chart-description"><title id="glow-chart-title"></title><desc id="glow-chart-description"></desc><defs><linearGradient id="glow-area" x1="0" y1="0" x2="0" y2="1"><stop style="stop-color:var(--glow-emerald)" stop-opacity=".16"/><stop offset="1" style="stop-color:var(--glow-emerald)" stop-opacity=".02"/></linearGradient></defs><path d="${line} L912,300 L0,300Z" fill="url(#glow-area)"/><path d="${line}" fill="none" style="stroke:var(--glow-green)" stroke-width="3" stroke-linecap="round"/><path d="M${last[0]},${last[1]} V270" style="stroke:var(--glow-dim)" stroke-opacity=".5" stroke-width="1.5" stroke-dasharray="3 5"/>${points.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === length - 1 ? 5 : 3}" style="fill:var(--glow-green)"/>`).join('')}</svg>`;
+    setText('glow-chart-title', `${total.toLocaleString()} saved words over ${length} days.`);
+    setText('glow-chart-description', activityDays.map(day => shortDate(day.date) + ': ' + day.words.toLocaleString()).join('. '));
     setText('glow-date-start', shortDate(activityDays[0].date));
     setText('glow-date-end', shortDate(activityDays.at(-1).date));
     readDay(length - 1);
-    $('glow-data-rows').replaceChildren(...activityDays.map(day => {
-      const row = document.createElement('tr');
-      for (const text of [day.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }), day.words.toLocaleString()]) {
-        const cell = document.createElement('td'); cell.textContent = text; row.append(cell);
-      }
-      return row;
-    }));
     renderRhythm(); renderGoal();
   }
   function renderRhythm() {

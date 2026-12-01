@@ -6,10 +6,8 @@ const WritingClipboard = {
   clear() { this.entry = null; },
 
   bind(editor) {
-    const dialog = document.getElementById('device-paste-dialog');
-    const importButton = document.getElementById('tools-device-paste');
-    const source = document.getElementById('device-paste-source');
-    let insertionRange;
+    const internalType = 'application/x-iwrite-clipboard';
+    let copyingDraft = false;
     const selection = () => {
       const sel = window.getSelection();
       if (!sel?.rangeCount) return null;
@@ -19,11 +17,18 @@ const WritingClipboard = {
 
     const capture = (event) => {
       const selected = selection();
-      if (!selected || selected.collapsed) return;
+      if (!copyingDraft && (!selected || selected.collapsed)) return;
       event.preventDefault();
       const fragment = document.createElement('div');
-      fragment.appendChild(selected.cloneContents());
-      this.entry = { owner: this.owner(), text: window.getSelection().toString(), html: fragment.innerHTML };
+      if (!copyingDraft) fragment.appendChild(selected.cloneContents());
+      const id = crypto.getRandomValues(new Uint32Array(4)).join('-');
+      this.entry = {
+        id, owner: this.owner(),
+        text: copyingDraft ? editor.innerText : selected.toString(),
+        html: copyingDraft ? editor.innerHTML : fragment.innerHTML
+      };
+      // Only a reference leaves the tab. A later copy from another app replaces it.
+      event.clipboardData.setData(internalType, id);
       if (event.type === 'cut' && editor.isContentEditable) document.execCommand('delete');
       App.toast('Copied inside iWrite', 'success');
     };
@@ -31,8 +36,8 @@ const WritingClipboard = {
     for (const type of ['copy', 'cut']) document.addEventListener(type, capture);
     editor.addEventListener('dragstart', event => event.preventDefault());
     document.getElementById('editor-copy-btn').addEventListener('click', () => {
-      this.entry = { owner: this.owner(), text: editor.innerText, html: editor.innerHTML };
-      App.toast('Draft copied inside iWrite', 'success');
+      copyingDraft = true;
+      try { document.execCommand('copy'); } finally { copyingDraft = false; }
     });
 
     const insert = ({ text, html }) => {
@@ -56,32 +61,13 @@ const WritingClipboard = {
       if (!editor.isContentEditable) return;
       event.preventDefault();
       const entry = this.entry;
-      insert(entry && entry.owner === this.owner() ? entry : payload(event.clipboardData));
-    });
-
-    importButton.addEventListener('click', () => {
-      if (!editor.isContentEditable) return App.toast('Open the draft for editing to paste', 'info');
-      insertionRange = selection()?.cloneRange();
-      document.getElementById('editor-tools-menu').style.display = 'none';
-      source.value = '';
-      dialog.showModal();
-      source.focus();
-    });
-    const importText = value => {
-      dialog.close();
-      editor.focus();
-      if (insertionRange && editor.contains(insertionRange.commonAncestorContainer)) {
-        const sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(insertionRange);
+      const data = event.clipboardData;
+      if (!data) return;
+      if (data.types.includes(internalType)) {
+        if (entry && entry.owner === this.owner() && entry.id === data.getData(internalType)) insert(entry);
+      } else {
+        insert(payload(data));
       }
-      insert(value);
-      insertionRange = null;
-    };
-    source.addEventListener('paste', event => {
-      event.preventDefault();
-      importText(payload(event.clipboardData));
     });
-    document.getElementById('device-paste-cancel').onclick = () => dialog.close();
   }
 };

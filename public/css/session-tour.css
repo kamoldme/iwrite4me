@@ -51,7 +51,7 @@
 }
 .aristotle-tour-card h2:focus { outline: none; }
 .aristotle-tour-card p { margin: 0; color: var(--ui-muted); }
-.aristotle-tour-actions { display: flex; align-items: center; gap: 4px; margin-top: 14px; }
+.aristotle-tour-actions { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 14px; }
 .aristotle-tour-actions button {
   min-height: 36px;
   padding: 4px 9px;

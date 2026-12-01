@@ -337,10 +337,9 @@ body.glow-dashboard.app-chrome-visible #session-modal .mp-start-btn:not(.btn-dan
   }
 }
 body.glow-dashboard .app-container :is(#view-dashboard #new-doc-btn,#view-documents #new-doc-btn-3,.sidebar-v2 .sidebar-compose):focus-visible,
-body.glow-dashboard #view-dashboard :is(.glow-chart-data summary,.td-ach-arrow,.td-ach-dot):focus-visible {
+body.glow-dashboard #view-dashboard :is(.td-ach-arrow,.td-ach-dot):focus-visible {
   outline:2px solid var(--ui-accent);outline-offset:3px;
 }
-body.glow-dashboard #view-dashboard .glow-chart-data summary {min-height:44px;line-height:44px;}
 body.glow-dashboard #view-dashboard .td-ach-nav {gap:8px;}
 body.glow-dashboard #view-dashboard .td-ach-arrow {width:44px;height:44px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;}
 body.glow-dashboard #view-dashboard .td-ach-arrow svg {width:18px;height:18px;}

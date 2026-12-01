@@ -134,6 +134,7 @@ const SessionTour = (() => {
     const heading = tour.querySelector('h2');
     const copy = tour.querySelector('p');
     const progress = tour.querySelector('.aristotle-tour-progress');
+    const skip = tour.querySelector('[data-tour-action="skip"]');
     const back = tour.querySelector('[data-tour-action="back"]');
     const next = tour.querySelector('[data-tour-action="next"]');
     const availableSteps = () => steps.filter(step => (
@@ -197,8 +198,10 @@ const SessionTour = (() => {
       progress.textContent = (index + 1) + ' of ' + itinerary.length;
       heading.textContent = step.title;
       copy.textContent = !beforeStart && index === 0 ? step.text + ' Your timer is paused during this tour.' : step.text;
-      back.hidden = index === 0;
-      next.textContent = index < itinerary.length - 1 ? 'Next' : beforeStart ? 'Start writing' : 'Done';
+      const lastStep = index === itinerary.length - 1;
+      skip.hidden = lastStep;
+      back.hidden = index === 0 || lastStep;
+      next.textContent = lastStep ? 'Done' : 'Next';
       place();
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(place);

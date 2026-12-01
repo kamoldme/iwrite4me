@@ -242,9 +242,6 @@ body.glow-dashboard #editor-container:has(#editor-title[readonly]) #editor-texta
 #editor-container #formatting-toolbar > * { flex-shrink: 0; }
 #editor-container #fmt-size-label { min-width: 3.2em; width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; }
 #fmt-size-label::-webkit-inner-spin-button { appearance: none; }
-#device-paste-dialog { margin: auto; width: min(350px, 90vw); padding: 20px; background: var(--ui-surface); color: var(--ui-ink); border: 1px solid var(--ui-edge); border-radius: 12px; }
-#device-paste-dialog::backdrop { background: var(--ui-backdrop); }
-#device-paste-dialog textarea { display: block; width: 100%; margin-block: 12px; }
 body.glow-dashboard #comment-history-modal { background: var(--ui-surface); color: var(--ui-ink); width: min(410px,100vw); border-inline-start: 1px solid var(--ui-edge); }
 #comment-history-modal .right-sidebar-header { align-items: center; padding: 18px 22px; border-color: var(--ui-edge); }
 #comment-history-modal h3 { color: inherit; margin: 0; font: 600 20px/1.3 'Instrument Sans',sans-serif; }
