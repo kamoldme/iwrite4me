@@ -1,5 +1,16 @@
 /* The tour points at real editor controls while the modal keeps them inert. */
 const SessionTour = (() => {
+  const draftTabs = {
+    requires: '#editor-tabs-rail', targets: ['#editor-tab-new'],
+    title: 'Keep notes in a separate tab',
+    text: 'Use New tab to keep notes and drafts side by side in the same session. Adding tabs is available on Pro.'
+  };
+  const ambientSound = {
+    panel: 'editor-audio-dropdown',
+    targets: ['.typewriter-select-wrap', '.audio-section:has(.audio-track) .audio-section-label', '.audio-track[data-audio="lofi1"]'],
+    title: 'Choose how writing sounds',
+    text: 'Open Ambient sound to pick music or background noise, adjust its volume, or choose a typewriter sound for your keys.'
+  };
   const steps = [
     {
       targets: ['#editor-timer', '#editor-timer-toggle', '#add-time-5'],
@@ -11,22 +22,13 @@ const SessionTour = (() => {
       title: 'Show or hide formatting',
       text: 'Open Session tools and choose Formatting to show or hide the toolbar for headings, font sizes, and text styles.'
     },
-    {
-      requires: '#editor-tabs-rail', targets: ['#editor-tab-new'],
-      title: 'Keep notes in a separate tab',
-      text: 'Use New tab to keep notes and drafts side by side in the same session. Adding tabs is available on Pro.'
-    },
+    draftTabs,
     {
       panel: 'editor-focus-dropdown', targets: ['#editor-focus-dropdown'],
       title: 'Focus on your current line',
       text: 'The middle line shows how Focus mode looks while you write. Turn it on in Session tools with Pro.'
     },
-    {
-      panel: 'editor-audio-dropdown',
-      targets: ['.typewriter-select-wrap', '.audio-section:has(.audio-track) .audio-section-label', '.audio-track[data-audio="lofi1"]'],
-      title: 'Choose how writing sounds',
-      text: 'Open Ambient sound to pick music or background noise, adjust its volume, or choose a typewriter sound for your keys.'
-    },
+    ambientSound,
     {
       panel: 'editor-tools-menu', targets: ['#tools-research-row'],
       title: 'Research beside your draft',
@@ -38,10 +40,33 @@ const SessionTour = (() => {
       text: 'Your draft autosaves while you write. The session completes when the time runs out. Use Complete if you’re ready to finish sooner.'
     }
   ];
+  const guestSteps = [
+    {
+      targets: ['#editor-timer', '#editor-timer-toggle'],
+      title: 'Your 30-minute test run',
+      text: 'You can switch tabs freely here. In a signed-in timed session, leaving starts a countdown. If it runs out, your session draft is deleted.'
+    },
+    {
+      panel: 'editor-tools-menu', targets: ['.editor-quick-controls'],
+      title: 'Set up your page',
+      text: 'Open Session tools (•••) to switch themes, show the formatting toolbar, or turn on Pageless for a continuous page.'
+    },
+    draftTabs,
+    {
+      panel: 'editor-tools-menu', targets: ['#tools-focus-row'],
+      title: 'Focus on one line',
+      text: 'Focus mode dims the surrounding lines as you write. It’s available with Pro.'
+    },
+    ambientSound,
+    {
+      targets: ['#editor-save-btn'], title: 'Keep your writing',
+      text: 'Your draft stays on this device. Choose Save your writing, then log in or register to keep it in your account.'
+    }
+  ];
   let dialog;
 
   function canReplay() {
-    return !!App.user?.id && !Editor._guestTrial && Editor.active
+    return (!!App.user?.id || Editor._guestTrial) && Editor.active
       && !Editor.tabCountdown && !Editor._completing && Editor.mode === 'normal' && Editor.duration > 0 && !sessionStorage.getItem('activeDuel');
   }
 
@@ -137,7 +162,8 @@ const SessionTour = (() => {
     const skip = tour.querySelector('[data-tour-action="skip"]');
     const back = tour.querySelector('[data-tour-action="back"]');
     const next = tour.querySelector('[data-tour-action="next"]');
-    const availableSteps = () => steps.filter(step => (
+    const itinerarySteps = !beforeStart && Editor._guestTrial ? guestSteps : steps;
+    const availableSteps = () => itinerarySteps.filter(step => (
       !step.requires || document.querySelector(step.requires)?.getClientRects().length
     ));
     let itinerary = availableSteps();

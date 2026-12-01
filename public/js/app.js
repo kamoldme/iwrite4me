@@ -120,6 +120,7 @@ const App = {
 
     const token = API.getToken();
     const authPath = location.pathname === '/login' || location.pathname === '/register';
+    this._guestProIntent = authPath && params.get('plan') === 'pro';
 
     // Resolve current URL to a view using the route table
     const initialRoute = resolveRoute(location.pathname, location.hash);
@@ -195,7 +196,7 @@ const App = {
     let trial;
     try {
       trial = JSON.parse(localStorage.getItem('iwrite_guest_trial') || 'null');
-      const expired = trial && Date.now() >= Date.parse(trial.startedAt) + 30 * 60 * 1000;
+      const expired = trial && !trial.tourPending && Date.now() >= Date.parse(trial.startedAt) + 30 * 60 * 1000;
       if (trial && (trial.readyToClaim || expired)) {
         const text = new DOMParser().parseFromString(trial.content || '', 'text/html').body.textContent;
         if (text.trim() && trial.token !== replaceToken) {
@@ -219,6 +220,7 @@ const App = {
         localStorage.setItem('iwrite_guest_storage_check', '1');
         localStorage.removeItem('iwrite_guest_storage_check');
         trial = await API.request('/guest-trial/start', { method: 'POST', body: '{}' });
+        trial.tourPending = true;
         localStorage.setItem('iwrite_guest_trial', JSON.stringify(trial));
       }
     } catch (error) {
@@ -231,18 +233,36 @@ const App = {
     }
     document.getElementById('writing-entry')?.remove();
     this._guestTheme = trial.theme || 'light';
-    this.user = { name: 'Guest', plan: 'premium' };
+    this.user = { name: 'Guest', plan: 'free' };
     document.getElementById('auth-view').style.display = 'none';
     document.getElementById('app-view').style.display = 'block';
     document.documentElement.classList.remove('app-loading');
     this.bindAppEvents();
+    const youtubeInput = document.getElementById('audio-yt-input');
+    document.getElementById('yt-pro-badge').style.display = 'inline';
+    youtubeInput.readOnly = true;
+    youtubeInput.addEventListener('click', () => this.showGuestProNotice('YouTube music'));
     document.getElementById('tools-research-row').style.display = 'none';
     document.getElementById('editor-research-btn').style.display = 'none';
-    const focusBadge = document.querySelector('#tools-focus-row .menu-row-badge');
-    if (focusBadge) focusBadge.style.display = 'none';
     document.getElementById('editor-title').value = trial.title || '';
     document.getElementById('editor-save-btn').textContent = 'Save your writing';
     await Editor.start(30, 'normal', { guestTrial: trial });
+    if (trial.tourPending) {
+      Editor.updateTimer();
+      await SessionTour.show();
+      const saved = JSON.parse(localStorage.getItem('iwrite_guest_trial') || 'null');
+      if (saved?.token === trial.token) {
+        delete saved.tourPending;
+        localStorage.setItem('iwrite_guest_trial', JSON.stringify(saved));
+      }
+      Editor.textarea.focus({ preventScroll: true });
+    }
+  },
+
+  showGuestProNotice(feature) {
+    const notice = document.getElementById('guest-pro-notice');
+    notice.querySelector('strong').textContent = feature + ' is a Pro feature.';
+    notice.hidden = false;
   },
 
   async claimGuestTrial() {
@@ -424,8 +444,9 @@ const App = {
     if (savedTheme === 'test' || savedTheme === 'sepia') savedTheme = 'light';
     if (savedTheme === 'dark') document.documentElement.classList.add('dark');
 
-    // Resolve current URL to determine which view to show
-    const initialRoute = resolveRoute(location.pathname, location.hash);
+    // Honor the plan link after either authentication form succeeds.
+    const initialRoute = this._guestProIntent ? { view: 'upgrade' } : resolveRoute(location.pathname, location.hash);
+    this._guestProIntent = false;
     const profileUsername = initialRoute.view === 'user-profile' ? initialRoute.username : null;
 
     // Try to resume session in background (non-blocking)
@@ -1059,6 +1080,13 @@ const App = {
   },
 
   bindAppEvents() {
+    Editor.observePlaceholder();
+    const proNotice = document.getElementById('guest-pro-notice');
+    Editor.textarea.addEventListener('input', () => { proNotice.hidden = true; });
+    proNotice.querySelector('button').onclick = () => {
+      proNotice.hidden = true;
+      Editor.textarea.focus({ preventScroll: true });
+    };
     document.querySelectorAll('.sidebar-nav-item[data-view]').forEach(btn => {
       btn.addEventListener('click', () => {
         this.switchView(btn.dataset.view);
@@ -1456,7 +1484,7 @@ const App = {
       if (focusDropdown.parentElement !== document.body) document.body.appendChild(focusDropdown);
       focusBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        // Pro gate
+        if (Editor._guestTrial) return this.showGuestProNotice('Focus mode');
         if (!App.user || App.user.plan !== 'premium') { App.openPricing(); return; }
         const open = focusDropdown.style.display === 'none';
         const audioDD = document.getElementById('editor-audio-dropdown');
@@ -1491,6 +1519,7 @@ const App = {
     document.getElementById('editor-timer-toggle').addEventListener('click', () => Editor.toggleTimerVisibility());
     const addTimeConfirm = document.getElementById('add-time-confirm');
     document.getElementById('add-time-5').addEventListener('click', () => {
+      if (Editor._guestTrial) return this.showGuestProNotice('Extra time');
       if (!this.user || this.user.plan !== 'premium') {
         this.toast('Adding time is a Pro feature.', 'info');
         this.openPricing();
@@ -1697,6 +1726,7 @@ const App = {
       if (row) Editor._renameTab(parseInt(row.dataset.tabIdx));
     });
     document.getElementById('editor-tab-new').addEventListener('click', () => {
+      if (Editor._guestTrial) return this.showGuestProNotice('Adding a tab');
       if (!this.user || this.user.plan !== 'premium') {
         this.toast('Multiple tabs per session is a Pro feature.', 'info');
         this.openPricing();

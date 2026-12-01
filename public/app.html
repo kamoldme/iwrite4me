@@ -63,7 +63,7 @@
   <link rel="stylesheet" href="/css/workspace-pages.css?v=staging-dashboard-2">
   <link rel="stylesheet" href="/css/app-editorial.css?v=dec1-duration-presets">
   <link rel="stylesheet" href="/css/app-surfaces.css?v=dec1-paper-states">
-  <link rel="stylesheet" href="/css/session-workspace.css?v=dec1-guest-entry">
+  <link rel="stylesheet" href="/css/session-workspace.css?v=guest-feature-preview-1">
   <link rel="stylesheet" href="/css/session-tour.css?v=dec1-dash-tour">
   <link rel="stylesheet" href="/css/auth-editorial.css?v=3">
   <link rel="stylesheet" href="/css/story-reader.css?v=1">
@@ -1384,7 +1384,7 @@
           </div>
         <div class="editor-paper-stage">
         <div class="editor-area">
-          <div class="editor-textarea" id="editor-textarea" contenteditable="true" data-placeholder="Start writing your thoughts..."></div>
+          <div class="editor-textarea" id="editor-textarea" contenteditable="true" role="textbox" aria-label="Writing" aria-multiline="true" aria-placeholder="Start writing..." data-empty></div>
         </div>
         </div>
         </div>
@@ -1932,9 +1932,13 @@
   <script src="/js/feedback.js?v=stage-dec1-2"></script>
   <script src="/js/writing-html.js?v=1"></script>
   <script src="/js/writing-clipboard.js?v=dec1-native-paste"></script>
-  <script src="/js/editor.js?v=dec1-countdown-beeps"></script>
-  <script src="/js/session-tour.js?v=dec1-dash-tour"></script>
-  <script src="/js/app.js?v=dec1-unlimited-guest"></script>
+  <aside id="guest-pro-notice" class="guest-pro-notice" aria-label="Pro feature" hidden>
+    <div role="status"><strong></strong><p><a href="/login?plan=pro" target="_blank" rel="noopener">Log in</a> or <a href="/register?plan=pro" target="_blank" rel="noopener">register</a> and upgrade to Pro to use it.</p></div>
+    <button type="button" aria-label="Dismiss Pro notice">×</button>
+  </aside>
+  <script src="/js/editor.js?v=guest-feature-preview-1"></script>
+  <script src="/js/session-tour.js?v=guest-feature-preview-1"></script>
+  <script src="/js/app.js?v=guest-feature-preview-1"></script>
   <script src="/js/stories.js?v=dec1-quick-controls"></script>
   <script src="/js/paper-zoom.js?v=dec1-quick-controls"></script>
   <script src="/js/glow-widgets.js?v=dec1-dash-tour"></script>

@@ -37,6 +37,17 @@ const Editor = {
   _ytPlayer: null,            // YouTube iframe
 
   get textarea() { return document.getElementById('editor-textarea'); },
+  observePlaceholder() {
+    if (this._placeholderObserver) return;
+    const field = this.textarea;
+    const sync = () => {
+      const empty = !field.textContent.replace(/[\u200b\ufeff]/g, '').trim() && !field.querySelector('img,video,hr');
+      field.toggleAttribute('data-empty', empty);
+    };
+    this._placeholderObserver = new MutationObserver(sync);
+    this._placeholderObserver.observe(field, { childList: true, characterData: true, subtree: true });
+    sync();
+  },
   get container() { return document.getElementById('editor-container'); },
   get timerEl() { return document.getElementById('editor-timer'); },
   get wordCountEl() { return document.getElementById('editor-word-count'); },
@@ -53,6 +64,7 @@ const Editor = {
       try {
         const trial = JSON.parse(localStorage.getItem('iwrite_guest_trial') || '{}');
         if (!trial.token) return;
+        if (Number.isFinite(this.startTime)) trial.startedAt = new Date(this.startTime + this._tourPauseDuration()).toISOString();
         Object.assign(trial, { title: this.titleInput.value, content: this._serializeTabs(), tabFonts: this._serializeTabFonts(), activeTabIdx: this._activeTabIdx });
         localStorage.setItem('iwrite_guest_trial', JSON.stringify(trial));
         this._lastSavedAt = Date.now();
@@ -236,7 +248,7 @@ const Editor = {
 
   async start(duration, mode, opts = {}) {
     this._guestTrial = !!opts.guestTrial;
-    if (mode !== 'zen') this._primeTabAlarm();
+    if (mode !== 'zen' && !this._guestTrial) this._primeTabAlarm();
     this.duration = duration;
     this.mode = mode;
     this._resetTabGuard();
@@ -293,7 +305,7 @@ const Editor = {
       await this.runCountdown();
     }
 
-    this.startTime = this._guestTrial ? new Date(opts.guestTrial.startedAt).getTime() : Date.now();
+    this.startTime = this._guestTrial && !opts.guestTrial.tourPending ? Date.parse(opts.guestTrial.startedAt) : Date.now();
     this.lastKeystroke = Date.now();
     this._pausedMs = 0;
     this._pauseStart = null;
@@ -991,7 +1003,7 @@ const Editor = {
   },
 
   onTabLeave() {
-    if (this._tourPausedAt !== null || this.abandoned || !this.active) return;
+    if (this._guestTrial || this._tourPausedAt !== null || this.abandoned || !this.active) return;
     if (this.mode === 'zen') {
       // In zen mode, pause the session timer instead of threatening deletion
       if (!this._pauseStart) this._pauseStart = Date.now();
@@ -2358,7 +2370,7 @@ const Editor = {
       punct = sp === null ? true : sp === '1';
     } catch {}
     this.setTypewriterPack(typePack);
-    this.setFocusMode(focus);
+    this.setFocusMode(focus && !this._guestTrial);
     this.setTypewriterSound(typer);
     this.setSmartPunct(punct);
     // Bind the caret tracker for focus mode once
@@ -2386,7 +2398,9 @@ const Editor = {
     // Big toggle button in the dropdown
     const toggleBtn = document.getElementById('focus-big-toggle-btn');
     if (toggleBtn) toggleBtn.setAttribute('aria-checked', String(on));
-    try { localStorage.setItem('iwrite_focus_mode', on ? '1' : '0'); } catch {}
+    if (!this._guestTrial) {
+      try { localStorage.setItem('iwrite_focus_mode', on ? '1' : '0'); } catch {}
+    }
     App._syncToolsToggles?.();
     if (on) { this._playFocusActivateAnim(); this._updateFocusLine(); }
     else this._clearFocusLine();
@@ -2888,12 +2902,15 @@ const Editor = {
     });
     const ytPlayBtn = document.getElementById('audio-yt-play');
     if (ytPlayBtn) {
-      const prepareYouTube = () => this._loadYTAPI().catch(() => {});
+      const prepareYouTube = () => {
+        if (App.user?.plan === 'premium') this._loadYTAPI().catch(() => {});
+      };
       ytPlayBtn.addEventListener('pointerenter', prepareYouTube);
       ytPlayBtn.addEventListener('focus', prepareYouTube);
     }
     if (ytPlayBtn) ytPlayBtn.addEventListener('click', () => {
       const isPro = App.user && App.user.plan === 'premium';
+      if (this._guestTrial) return App.showGuestProNotice('YouTube music');
       if (!isPro) {
         App.toast('YouTube music is a Pro feature.', 'info');
         App.openPricing();

@@ -80,3 +80,23 @@ test('a 30-minute guest timer completes on expiry', () => {
   assert.equal(f.nodes['editor-timer'].textContent, '0:00');
   assert.equal(expired, true);
 });
+
+test('a guest can leave the browser tab without starting a deletion countdown', () => {
+  const { editor } = fixture();
+  editor.mode = 'normal';
+  editor._tourPausedAt = null;
+  editor._startTabAlarm = () => assert.fail('guest started a tab alarm');
+  editor.onTabLeave();
+  assert.ok(!editor.tabCountdown);
+  assert.equal(editor.active, true);
+});
+
+test('guest draft recovery includes time paused during a tour replay', () => {
+  const { editor, localStorage } = fixture();
+  editor.startTime = Date.now() - 120000;
+  editor._tourPausedAt = Date.now() - 60000;
+  const beforeSave = Date.now();
+  editor._saveSessionState();
+  const elapsed = beforeSave - Date.parse(JSON.parse(localStorage.getItem('iwrite_guest_trial')).startedAt);
+  assert.ok(Math.abs(elapsed - 60000) < 1000);
+});

@@ -16,7 +16,35 @@ body.glow-dashboard #editor-container{
 body.glow-dashboard #editor-container .editor-toolbar{background:var(--ui-surface);border-color:var(--ui-edge);padding:12px 24px;color:var(--ui-ink);font-family:'Instrument Sans',sans-serif;}
 body.glow-dashboard #editor-container .editor-title-input{color:var(--ui-ink);font-family:'Instrument Sans',sans-serif;}
 body.glow-dashboard #editor-container :is(.editor-title-input,.editor-textarea)::placeholder{color:var(--ui-muted);}
-body.glow-dashboard #editor-container .editor-textarea:empty:before{color:var(--ui-muted);}
+body.glow-dashboard #editor-container .editor-textarea[data-empty][contenteditable="true"]::before {
+  content: attr(aria-placeholder);
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  color: var(--ui-muted);
+  opacity: .78;
+  font: 400 14px/1.6 var(--font-sans);
+}
+.guest-pro-notice:not([hidden]) {
+  position: fixed;
+  z-index: 10000;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: max(18px, env(safe-area-inset-left));
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(340px, calc(100vw - 36px));
+  padding: 14px 16px;
+  border: 1px solid var(--ui-edge);
+  border-radius: 12px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  box-shadow: 0 4px 18px rgb(0 0 0 / .1);
+  font: 400 14px/1.45 var(--font-sans);
+}
+.guest-pro-notice p { margin: 3px 0 0; }
+.guest-pro-notice a { color: var(--ui-accent); font-weight: 650; text-decoration: underline; }
+.guest-pro-notice button { margin-left: auto; border: 0; background: transparent; color: var(--ui-muted); cursor: pointer; font-size: 20px; }
 body.glow-dashboard #editor-container .editor-timer{font-family:'DM Mono',monospace;font-variant-numeric:tabular-nums;letter-spacing:-.02em;}
 body.glow-dashboard #editor-container :is(.editor-back-btn,.tool,.editor-add-time-btn,.editor-timer-toggle){min-height:36px;border-radius:10px;border:1px solid var(--ui-edge);background:var(--ui-surface);color:var(--ui-muted);box-shadow:none;}
 body.glow-dashboard #editor-container :is(.editor-mode-badge.normal,.editor-mode-badge.zen,.editor-mode-badge.duel){color:var(--ui-accent);border-color:var(--ui-selected-edge);background:var(--ui-selected)!important;letter-spacing:.03em;font:500 11px/1.4 'Instrument Sans',sans-serif;}
