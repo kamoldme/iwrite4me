@@ -7,7 +7,7 @@ const SessionTour = (() => {
   };
   const ambientSound = {
     panel: 'editor-audio-dropdown',
-    targets: ['.typewriter-select-wrap', '.audio-section:has(.audio-track) .audio-section-label', '.audio-track[data-audio="lofi1"]'],
+    targets: ['#editor-audio-dropdown .audio-section:has(.typewriter-select-wrap) .audio-section-label', '#editor-audio-dropdown .audio-track[data-audio="wind"]'],
     title: 'Choose how writing sounds',
     text: 'Open Ambient sound to pick music or background noise, adjust its volume, or choose a typewriter sound for your keys.'
   };

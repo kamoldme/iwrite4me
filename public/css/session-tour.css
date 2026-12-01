@@ -81,3 +81,8 @@
     transition: left var(--tour-travel), top var(--tour-travel);
   }
 }
+
+/* Leave room beside the full sound list for the tour card on small laptops. */
+@media (max-width: 1000px) {
+  body.aristotle-tour-open #editor-audio-dropdown { right: 12px !important; }
+}

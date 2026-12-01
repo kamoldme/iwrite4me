@@ -33,7 +33,7 @@ body.glow-dashboard #editor-container .editor-textarea[data-empty][contenteditab
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  width: min(340px, calc(100vw - 36px));
+  width: min(380px, calc(100vw - 36px));
   padding: 14px 16px;
   border: 1px solid var(--ui-edge);
   border-radius: 12px;
