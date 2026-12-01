@@ -67,6 +67,17 @@ test('the countdown alarm starts once and stops its oscillators on return', () =
   assert.equal(f.editor._tabAlarmNodes, null);
 });
 
+test('an editor that becomes visible without focus keeps the original leave deadline', () => {
+  const f = fixture();
+  f.document.hasFocus = () => false;
+  f.editor.tabCountdown = 1;
+  const leftAt = Date.now() - 3000;
+  f.editor.tabLeftTime = leftAt;
+  f.returnToTab();
+  assert.equal(f.editor.tabCountdown, 1);
+  assert.equal(f.editor.tabLeftTime, leftAt);
+});
+
 test('return after a suspended grace countdown applies the session deadline', () => {
   const f = fixture();
   f.editor.tabCountdown = 1;

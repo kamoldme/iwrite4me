@@ -931,7 +931,8 @@ const Editor = {
   },
 
   onTabReturn() {
-    if (this._tourPausedAt !== null) return;
+    // A visible background window can still lack keyboard focus.
+    if (this._tourPausedAt !== null || document.hidden || !document.hasFocus()) return;
     this._stopTabAlarm();
     // Accumulate paused time (zen mode)
     if (this._pauseStart) {
