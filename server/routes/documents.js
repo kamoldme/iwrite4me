@@ -862,5 +862,5 @@ router.get('/analytics/sessions', async (req, res) => {
   });
 });
 
-router._test = { countWordsFromHtml, sanitizeCompletionStats };
+router._test = { countWordsFromHtml: wordCountFromHtml, sanitizeCompletionStats };
 module.exports = router;
